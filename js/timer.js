@@ -12,6 +12,7 @@ export class FocusTimer {
     this.phase = 'focus'; // pomodoro: 'focus' | 'break'
     this.status = 'idle'; // 'idle' | 'running' | 'paused'
     this.remainingMs = this._focusMs();
+    this.totalMs = this.remainingMs; // current phase length (may include +5m/+10m extras)
     this.endAt = 0;
     this.elapsedMs = 0; // stopwatch accumulated time while paused
     this.startedAt = 0; // stopwatch start timestamp
@@ -32,10 +33,15 @@ export class FocusTimer {
     return Math.max(1, Math.round(Number(breakMin) || 5)) * 60000;
   }
 
+  _phaseMs() {
+    return this.phase === 'break' ? this._breakMs() : this._focusMs();
+  }
+
   /** Call after settings changed. Keeps a running timer untouched. */
   configure() {
     if (this.mode === 'pomodoro' && this.status === 'idle') {
-      this.remainingMs = this.phase === 'break' ? this._breakMs() : this._focusMs();
+      this.remainingMs = this._phaseMs();
+      this.totalMs = this.remainingMs;
     }
     this._emit();
   }
@@ -48,6 +54,7 @@ export class FocusTimer {
     this.phase = 'focus';
     this.status = 'idle';
     this.remainingMs = this._focusMs();
+    this.totalMs = this.remainingMs;
     this.endAt = 0;
     this.elapsedMs = 0;
     this.startedAt = 0;
@@ -60,8 +67,9 @@ export class FocusTimer {
     if (this.mode === 'stopwatch') {
       this.startedAt = now - this.elapsedMs;
     } else {
-      if (this.status === 'idle' || this.remainingMs <= 0) {
-        this.remainingMs = this.phase === 'break' ? this._breakMs() : this._focusMs();
+      if (this.remainingMs <= 0) {
+        this.remainingMs = this._phaseMs();
+        this.totalMs = this.remainingMs;
       }
       this.endAt = now + this.remainingMs;
     }
@@ -88,6 +96,7 @@ export class FocusTimer {
     this.status = 'idle';
     this.phase = 'focus';
     this.remainingMs = this._focusMs();
+    this.totalMs = this.remainingMs;
     this.endAt = 0;
     this.elapsedMs = 0;
     this.startedAt = 0;
@@ -101,8 +110,37 @@ export class FocusTimer {
     this.phase = 'focus';
     this.status = 'idle';
     this.remainingMs = this._focusMs();
+    this.totalMs = this.remainingMs;
     this.endAt = 0;
     this._emit();
+  }
+
+  /**
+   * Stretch (or trim) the current pomodoro phase by whole minutes, on the fly.
+   * Works while idle, paused or running — the dial's total grows with it.
+   */
+  extend(minutes) {
+    if (this.mode !== 'pomodoro') return false;
+    const deltaMin = Math.round(Number(minutes) || 0);
+    if (!deltaMin) return false;
+    const delta = deltaMin * 60000;
+    const now = Date.now();
+
+    if (this.status === 'running') {
+      const left = Math.max(0, this.endAt - now) + delta;
+      if (left <= 0) return false;
+      this.endAt = now + left;
+      this.remainingMs = left;
+      this.totalMs = Math.max(left, this.totalMs + delta);
+    } else {
+      const base = Math.max(0, this.remainingMs);
+      const next = base + delta;
+      if (next < 60000) return false; // never leave less than a minute on the dial
+      this.remainingMs = next;
+      this.totalMs = Math.max(next, Math.max(this.totalMs || 0, base) + delta);
+    }
+    this._emit();
+    return true;
   }
 
   _startInterval() {
@@ -124,19 +162,27 @@ export class FocusTimer {
     if (this.mode === 'pomodoro' && now >= this.endAt) {
       if (this.phase === 'focus') {
         const config = this.getConfig();
+        const sessionMin = Math.max(1, Math.round(this.totalMs / 60000));
         // Focus finished: automatically start the break.
         this.phase = 'break';
         this.remainingMs = this._breakMs();
+        this.totalMs = this.remainingMs;
         this.endAt = now + this.remainingMs;
         this.status = 'running';
         this._emit();
-        this.onComplete({ type: 'focus', focusMin: config.focusMin, breakMin: config.breakMin });
+        this.onComplete({
+          type: 'focus',
+          focusMin: config.focusMin,
+          breakMin: config.breakMin,
+          sessionMin,
+        });
       } else {
         // Break finished: ready for the next focus, paused on the start line.
         this._stopInterval();
         this.phase = 'focus';
         this.status = 'idle';
         this.remainingMs = this._focusMs();
+        this.totalMs = this.remainingMs;
         this.endAt = 0;
         this._emit();
         this.onComplete({ type: 'break' });
@@ -159,7 +205,7 @@ export class FocusTimer {
       totalMs = 0;
       progress = (timeMs % 60000) / 60000;
     } else {
-      totalMs = this.phase === 'break' ? this._breakMs() : this._focusMs();
+      totalMs = this.totalMs > 0 ? this.totalMs : this._phaseMs();
       if (this.status === 'running') timeMs = Math.max(0, this.endAt - now);
       else if (this.status === 'paused') timeMs = Math.max(0, this.remainingMs);
       else timeMs = totalMs;

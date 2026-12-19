@@ -30,7 +30,7 @@
         var raw = localStorage.getItem('no-distraction:v1');
         var parsed = raw ? JSON.parse(raw) : null;
         var theme = parsed && parsed.settings && parsed.settings.theme;
-        document.documentElement.dataset.theme = theme === 'light' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = theme === 'light' || theme === 'sketch' ? theme : 'dark';
       } catch (error) {
         document.documentElement.dataset.theme = 'dark';
       }
@@ -193,6 +193,19 @@
     <symbol id="i-check-circle" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>
     </symbol>
+    <symbol id="i-award" viewBox="0 0 24 24">
+      <circle cx="12" cy="9" r="6"/><path d="m8.5 14.5-2 7 5.5-3 5.5 3-2-7"/><path d="m10 9 1.5 1.5L14.5 7.5"/>
+    </symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24">
+      <path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14"/><circle cx="6" cy="18" r="1.6" fill="currentColor" stroke="none"/>
+    </symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24">
+      <path d="M12 22c4 0 7-3 7-7 0-3-2-5-4-7-1 2-2.5 3-4 3 0-3-1-6-3-8-1 3-3 5-3 9 0 5 3 10 7 10Z"/>
+    </symbol>
+    <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h5"/></symbol>
+    <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h2l2-5 3 10 3-8 2 5 2-3h6"/></symbol>
   </svg>
 
   <div class="bg-glow" aria-hidden="true"></div>
@@ -211,7 +224,10 @@
         <button id="install-btn" class="icon-btn" type="button" aria-label="앱 설치" title="앱 설치" hidden>
           <svg class="ic" aria-hidden="true"><use href="#i-download"></use></svg>
         </button>
-        <button id="theme-toggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="라이트/다크 모드">
+        <button id="rewards-btn" class="icon-btn" type="button" aria-label="집중 리워드 보기" title="집중 리워드">
+          <svg class="ic" aria-hidden="true"><use href="#i-award"></use></svg>
+        </button>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="테마 전환 (다크 → 라이트 → 스케치)">
           <svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>
         </button>
       </div>
@@ -246,6 +262,23 @@
               <button class="text-btn" type="button" data-nav="library">보관함 전체 보기 →</button>
             </div>
             <div id="recent-list" class="recent-list"></div>
+          </section>
+
+          <section id="rewards-card" class="card rewards-card" aria-labelledby="rewards-title">
+            <div class="card-head">
+              <h3 id="rewards-title"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-award"></use></svg>집중 리워드</h3>
+              <span id="rw-title" class="chip chip-title" hidden></span>
+            </div>
+            <div class="rw-stats">
+              <div class="rw-stat"><span class="rw-emoji" aria-hidden="true">⏳</span><strong id="rw-saved">0분</strong><span>되찾은 시간</span></div>
+              <div class="rw-stat"><span class="rw-emoji" aria-hidden="true">🔥</span><strong id="rw-streak">0일</strong><span>연속 기록</span></div>
+              <div class="rw-stat"><span class="rw-emoji" aria-hidden="true">💎</span><strong id="rw-points">0P</strong><span>집중 포인트</span></div>
+            </div>
+            <p id="rw-next" class="rw-next"></p>
+            <div class="rw-actions">
+              <button type="button" class="btn btn-soft btn-sm" id="rw-open-btn"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-award"></use></svg>리워드 · 백색소음</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="rw-noise-quick" aria-pressed="false"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-wave"></use></svg>빗소리 켜기</button>
+            </div>
           </section>
 
           <div class="feature-grid" aria-label="주요 기능">
@@ -288,6 +321,8 @@
               <div id="yt-player" class="yt-player"></div>
               <img id="player-poster" class="player-poster" alt="" referrerpolicy="no-referrer">
               <div id="player-scrim" class="player-scrim" role="button" tabindex="0" aria-label="플레이어 영역 — 누르면 재생 또는 일시정지"></div>
+              <div id="player-guard-top" class="player-guard player-guard-top" hidden aria-hidden="true"></div>
+              <div id="player-guard-bottom" class="player-guard player-guard-bottom" hidden aria-hidden="true"></div>
               <div id="player-buffering" class="player-buffering" hidden aria-hidden="true"><span class="spinner"></span></div>
               <div id="player-bigplay" class="player-bigplay" aria-hidden="true">
                 <svg class="ic"><use href="#i-play"></use></svg>
@@ -384,21 +419,45 @@
               </div>
             </div>
             <div class="timer-body">
-              <div class="timer-ring" aria-hidden="true">
-                <svg viewBox="0 0 80 80">
-                  <circle class="ring-bg" cx="40" cy="40" r="34"></circle>
-                  <circle class="ring-fg" id="timer-ring-fg" cx="40" cy="40" r="34"></circle>
-                </svg>
+              <div id="timer-dial" class="timer-dial" role="img" aria-label="남은 시간 표시">
+                <div class="timer-dial-face" aria-hidden="true"></div>
+                <div class="timer-dial-ticks" aria-hidden="true"></div>
+                <div class="timer-dial-hub" aria-hidden="true"></div>
               </div>
               <div class="timer-info">
                 <span id="timer-phase" class="timer-phase">집중 시간</span>
                 <span id="timer-time" class="timer-time" aria-live="off">25:00</span>
-                <div id="timer-presets" class="timer-presets" role="group" aria-label="집중 시간 선택">
-                  <button type="button" class="preset-chip" data-focus="15">15분</button>
-                  <button type="button" class="preset-chip" data-focus="25">25분</button>
-                  <button type="button" class="preset-chip" data-focus="50">50분</button>
-                </div>
+                <span id="timer-legend" class="timer-legend" aria-hidden="true">
+                  <span class="legend-item"><i class="legend-dot legend-live"></i><span id="timer-legend-live">잔여 100%</span></span>
+                  <span class="legend-item"><i class="legend-dot legend-rest"></i><span id="timer-legend-rest">경과 0%</span></span>
+                </span>
               </div>
+            </div>
+            <div id="timer-adjust" class="timer-adjust" role="group" aria-label="타이머 시간 조절">
+              <button type="button" class="adjust-btn" id="timer-minus5" data-adjust="-5" aria-label="5분 빼기"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-minus"></use></svg>5m</button>
+              <button type="button" class="adjust-btn" id="timer-plus5" data-adjust="5" aria-label="5분 더하기">+5m</button>
+              <button type="button" class="adjust-btn adjust-strong" id="timer-plus10" data-adjust="10" aria-label="10분 더하기">+10m</button>
+              <span id="timer-adjust-hint" class="timer-adjust-hint">분 단위로 자유롭게 얹어 보세요</span>
+            </div>
+            <div id="timer-presets" class="timer-presets">
+              <div class="timer-preset-grid" role="group" aria-label="집중 시간 선택">
+                <button type="button" class="preset-chip" data-focus="5">5분</button>
+                <button type="button" class="preset-chip" data-focus="10">10분</button>
+                <button type="button" class="preset-chip" data-focus="15">15분</button>
+                <button type="button" class="preset-chip" data-focus="25">25분</button>
+                <button type="button" class="preset-chip" data-focus="35">35분</button>
+                <button type="button" class="preset-chip" data-focus="45">45분</button>
+                <button type="button" class="preset-chip" data-focus="60">60분</button>
+                <button type="button" class="preset-chip" data-focus="90">90분</button>
+              </div>
+              <form id="timer-custom-form" class="timer-custom" novalidate>
+                <label for="timer-custom-min" class="timer-custom-label">직접 입력</label>
+                <div class="timer-custom-field">
+                  <input id="timer-custom-min" type="number" inputmode="numeric" min="1" max="180" step="1" value="25" aria-label="직접 집중 시간(분)">
+                  <span class="timer-custom-unit">분</span>
+                </div>
+                <button type="submit" class="btn btn-soft btn-sm timer-custom-apply">적용</button>
+              </form>
             </div>
             <div class="timer-actions">
               <button id="timer-start" class="btn btn-primary" type="button">집중 시작</button>
@@ -411,6 +470,10 @@
           <section class="card notes-card" aria-label="타임스탬프 메모">
             <div class="card-head">
               <h3>타임스탬프 메모 <span id="notes-count" class="count-badge">0</span></h3>
+              <div class="notes-export">
+                <button type="button" class="mini-btn" id="notes-card-btn" title="학습 인증 이미지 카드(PNG)로 저장"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-card"></use></svg>인증 카드</button>
+                <button type="button" class="mini-btn" id="notes-md-btn" title="마크다운(.md)으로 내보내기"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-download"></use></svg>MD</button>
+              </div>
             </div>
             <form id="note-form" class="note-form">
               <label for="note-input" class="sr-only">메모 내용</label>
@@ -431,6 +494,37 @@
         </div>
       </section>
 
+      <!-- ============ FEED ============ -->
+      <section id="view-feed" class="view" data-view="feed" aria-label="피드" hidden>
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">구독 피드</h1>
+            <p class="view-sub">유튜브에 접속하지 않고, 등록한 채널의 최신 영상만 받아 봐요.</p>
+          </div>
+          <div class="view-actions">
+            <button id="feed-refresh-all" class="pill-btn" type="button"><svg class="ic" aria-hidden="true"><use href="#i-refresh"></use></svg>전체 새로고침</button>
+          </div>
+        </div>
+
+        <form id="feed-form" class="card feed-form" novalidate>
+          <label for="feed-input" class="field-label">채널 URL · @핸들 · 채널 ID</label>
+          <div class="input-wrap">
+            <span class="input-icon" aria-hidden="true"><svg class="ic"><use href="#i-rss"></use></svg></span>
+            <input id="feed-input" type="text" placeholder="예: @channel 또는 https://www.youtube.com/@channel" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <button type="submit" class="btn btn-primary btn-sm" id="feed-add-btn">등록</button>
+          </div>
+          <p class="form-hint">채널 RSS(videos.xml)로 최신 영상을 가져와요 · 쇼츠 제외 · YouTube 방문 없이 동작</p>
+        </form>
+
+        <p id="feed-status" class="feed-status" role="status" hidden></p>
+        <div id="feed-empty" class="empty-state">
+          <span class="empty-icon" aria-hidden="true"><svg class="ic ic-xl"><use href="#i-rss"></use></svg></span>
+          <h3>아직 등록한 채널이 없어요</h3>
+          <p>좋아하는 강의 채널의 @핸들이나 주소를 등록하면, 추천 없이 새 영상만 모아 보여 드려요.</p>
+        </div>
+        <div id="feed-channels" class="feed-channels"></div>
+      </section>
+
       <!-- ============ LIBRARY ============ -->
       <section id="view-library" class="view" data-view="library" aria-label="보관함" hidden>
         <div class="view-head">
@@ -441,6 +535,9 @@
           <div class="view-actions">
             <button id="folder-manage-btn" class="pill-btn" type="button">
               <svg class="ic" aria-hidden="true"><use href="#i-folder"></use></svg>폴더 관리
+            </button>
+            <button id="playlist-btn" class="pill-btn" type="button">
+              <svg class="ic" aria-hidden="true"><use href="#i-list"></use></svg>재생목록 가져오기
             </button>
             <button id="add-link-btn" class="btn btn-primary btn-sm" type="button">
               <svg class="ic ic-sm" aria-hidden="true"><use href="#i-plus"></use></svg>링크 추가
@@ -491,8 +588,8 @@
             <div class="setup-head">
               <span class="setup-icon" aria-hidden="true"><svg class="ic"><use href="#i-key"></use></svg></span>
               <div>
-                <h2>내 YouTube API 키로 검색하기</h2>
-                <p>검색 탭은 입력한 키워드의 결과만 보여줘요. Google에서 발급받은 <strong>YouTube Data API v3</strong> 키를 연결하면 바로 사용할 수 있어요.</p>
+                <h2>검색 연결하기 (API 키 또는 프록시)</h2>
+                <p>검색 탭은 입력한 키워드의 결과만 보여줘요. Google에서 발급받은 <strong>YouTube Data API v3 키</strong>를 연결하거나, 함께 제공되는 <strong>Cloudflare Worker 프록시</strong>(<code>workers/youtube-search-proxy.js</code>) 주소를 설정 탭에 넣으면 <strong>API 키 없이도</strong> 검색할 수 있어요.</p>
               </div>
             </div>
             <ol class="steps">
@@ -505,11 +602,12 @@
               <button type="button" class="btn btn-primary" id="search-open-api">API 키 입력하기</button>
               <a class="btn btn-ghost" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>
             </div>
-            <p class="setup-foot">키가 없어도 링크 붙여넣기, 공유로 열기, 보관함 시청은 그대로 사용할 수 있어요. 키는 이 기기의 브라우저에만 저장됩니다.</p>
+            <p class="setup-foot">프록시 URL은 <strong>설정 → YouTube 검색 (내 API 키)</strong>에서 입력해요. <strong>키 없이도 아래 검색창에서 먼저 검색해 볼 수 있어요</strong>(공개 Invidious·Piped 대체 서버 자동 시도). 링크 붙여넣기, 공유로 열기, 보관함 시청은 그대로 사용할 수 있어요. 키는 이 기기의 브라우저에만 저장됩니다.</p>
           </div>
         </div>
 
         <div id="search-ready" hidden>
+          <p id="search-keyless-note" class="form-hint search-keyless-note" hidden>키나 프록시가 없어도 공개 Invidious·Piped 대체 서버로 검색을 시도해요. 결과가 불안정하면 위 안내대로 API 키나 Worker 프록시를 연결해 주세요.</p>
           <form id="search-form" class="search-form" role="search">
             <div class="input-wrap">
               <span class="input-icon" aria-hidden="true"><svg class="ic"><use href="#i-search"></use></svg></span>
@@ -562,7 +660,7 @@
               </div>
             </div>
           </div>
-          <p class="search-foot-note">검색은 내가 입력한 API 키로 YouTube Data API에 직접 요청해요. 추천 영상이나 다음 영상 자동 재생은 없어요.</p>
+          <p class="search-foot-note">검색은 내 API 키로 YouTube Data API에 직접 요청하거나, 설정한 Worker 프록시를 거쳐요. 추천 영상이나 다음 영상 자동 재생은 없어요.</p>
         </div>
       </section>
 
@@ -581,11 +679,12 @@
             <div class="set-row">
               <div class="set-row-label">
                 <strong>테마</strong>
-                <small>눈이 편안한 다크 모드가 기본이에요.</small>
+                <small>다크 · 라이트 · 스케치(핸드드로잉) 기본 테마 3종. 상단 아이콘으로도 바로 바꿀 수 있어요.</small>
               </div>
               <div class="seg seg-sm" id="theme-seg" role="tablist" aria-label="테마 선택">
                 <button type="button" class="seg-btn" data-theme-choice="dark" role="tab">다크</button>
                 <button type="button" class="seg-btn" data-theme-choice="light" role="tab">라이트</button>
+                <button type="button" class="seg-btn" data-theme-choice="sketch" role="tab">스케치</button>
               </div>
             </div>
           </div>
@@ -637,10 +736,23 @@
             <div class="set-row set-col">
               <div class="set-row-label"><strong>집중 시간</strong></div>
               <div class="chip-row chip-row-tight" id="setting-focus" role="group" aria-label="집중 시간">
+                <button type="button" class="chip-btn" data-focus="5">5분</button>
+                <button type="button" class="chip-btn" data-focus="10">10분</button>
                 <button type="button" class="chip-btn" data-focus="15">15분</button>
                 <button type="button" class="chip-btn" data-focus="25">25분</button>
-                <button type="button" class="chip-btn" data-focus="50">50분</button>
+                <button type="button" class="chip-btn" data-focus="35">35분</button>
+                <button type="button" class="chip-btn" data-focus="45">45분</button>
+                <button type="button" class="chip-btn" data-focus="60">60분</button>
+                <button type="button" class="chip-btn" data-focus="90">90분</button>
               </div>
+              <form id="setting-focus-custom-form" class="timer-custom timer-custom-settings" novalidate>
+                <label for="setting-focus-custom" class="timer-custom-label">직접 입력</label>
+                <div class="timer-custom-field">
+                  <input id="setting-focus-custom" type="number" inputmode="numeric" min="1" max="180" step="1" value="25" aria-label="직접 집중 시간(분)">
+                  <span class="timer-custom-unit">분</span>
+                </div>
+                <button type="submit" class="btn btn-soft btn-sm timer-custom-apply">적용</button>
+              </form>
             </div>
             <div class="set-row set-col">
               <div class="set-row-label"><strong>휴식 시간</strong></div>
@@ -697,6 +809,30 @@
               </ol>
               <a class="text-link" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud Console에서 열기 ↗</a>
             </details>
+            <div class="set-block" id="proxy-block">
+              <div class="set-row-label">
+                <strong>검색·피드 프록시 URL <span id="proxy-status" class="status-pill">없음</span></strong>
+                <small>무료 Cloudflare Worker(<code>workers/youtube-search-proxy.js</code>)를 배포해 주소를 넣으면 <strong>API 키 없이</strong> 내장 검색, 구독 피드(RSS), 재생목록 가져오기가 동작해요.</small>
+              </div>
+              <div class="input-wrap input-key">
+                <label for="settings-proxy-url" class="sr-only">프록시 URL</label>
+                <input id="settings-proxy-url" type="url" placeholder="https://nd-proxy.아이디.workers.dev" autocomplete="off" autocapitalize="off" spellcheck="false">
+                <button type="button" class="mini-btn" id="test-proxy-btn">연결 확인</button>
+              </div>
+              <div class="setup-actions">
+                <button type="button" class="btn btn-primary btn-sm" id="save-proxy-url">프록시 저장</button>
+                <button type="button" class="btn btn-danger-ghost btn-sm" id="clear-proxy-url" hidden>삭제</button>
+              </div>
+              <details class="guide-details">
+                <summary>Worker 배포 방법 보기 (무료)</summary>
+                <ol class="steps steps-compact">
+                  <li>Cloudflare 대시보드 → Workers &amp; Pages → Create → Worker.</li>
+                  <li><code>workers/youtube-search-proxy.js</code> 내용을 붙여넣고 Deploy.</li>
+                  <li>Settings → Variables and Secrets → Secret <strong>YT_API_KEY</strong>에 내 YouTube Data API v3 키를 추가.</li>
+                  <li>배포된 <code>https://…workers.dev</code> 주소를 여기에 붙여넣고 저장하세요.</li>
+                </ol>
+              </details>
+            </div>
           </div>
         </div>
 
@@ -741,7 +877,7 @@
             <div class="set-row">
               <div class="set-row-label">
                 <strong>버전</strong>
-                <small>No Distraction <span id="app-version">1.0.0</span> · 오프라인 지원 PWA</small>
+                <small>No Distraction <span id="app-version">1.2.0</span> · 오프라인 지원 PWA</small>
               </div>
               <button type="button" class="pill-btn" id="update-app-btn" hidden>업데이트 적용</button>
             </div>
@@ -753,6 +889,9 @@
     <nav class="tabbar" aria-label="하단 메뉴">
       <button type="button" class="tab-btn active" data-tab="watch" aria-current="page">
         <svg class="ic" aria-hidden="true"><use href="#i-watch"></use></svg><span>시청</span>
+      </button>
+      <button type="button" class="tab-btn" data-tab="feed">
+        <svg class="ic" aria-hidden="true"><use href="#i-rss"></use></svg><span>피드</span>
       </button>
       <button type="button" class="tab-btn" data-tab="library">
         <svg class="ic" aria-hidden="true"><use href="#i-library"></use></svg><span>보관함</span>
@@ -908,6 +1047,72 @@
       <div class="sheet-actions">
         <button type="button" class="btn btn-ghost" data-close-dialog>취소</button>
         <button type="button" class="btn btn-primary btn-grow" id="api-modal-save">저장</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-rewards" class="sheet" aria-labelledby="dlg-rewards-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-rewards-title">집중 리워드</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="rw-grid">
+        <div class="rw-box"><span class="rw-box-label">되찾은 시간</span><strong id="dlg-rw-saved">0분</strong><small>알고리즘에서 지켜낸 시간</small></div>
+        <div class="rw-box"><span class="rw-box-label">연속 기록</span><strong id="dlg-rw-streak">0일</strong><small id="dlg-rw-best">최고 0일</small></div>
+        <div class="rw-box"><span class="rw-box-label">집중 포인트</span><strong id="dlg-rw-points">0P</strong><small id="dlg-rw-week">주간 0P</small></div>
+        <div class="rw-box"><span class="rw-box-label">완주</span><strong id="dlg-rw-completions">0회</strong><small id="dlg-rw-pomo">포모도로 0회</small></div>
+      </div>
+
+      <div class="rw-section">
+        <h3 class="rw-h">최근 7일 완주·집중</h3>
+        <div id="dlg-rw-weekbars" class="rw-weekbars" aria-hidden="true"></div>
+      </div>
+
+      <div class="rw-section">
+        <h3 class="rw-h">현재 칭호</h3>
+        <p id="dlg-rw-active-title" class="rw-active-title">아직 칭호가 없어요</p>
+        <div id="dlg-rw-titles" class="chip-row chip-row-tight" role="group" aria-label="칭호 선택"></div>
+      </div>
+
+      <div class="rw-section">
+        <h3 class="rw-h"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-wave"></use></svg>집중 백색소음</h3>
+        <div id="dlg-rw-noises" class="noise-list"></div>
+        <div class="noise-controls">
+          <span aria-hidden="true">🔈</span>
+          <label for="noise-volume" class="sr-only">백색소음 크기</label>
+          <input id="noise-volume" type="range" min="0" max="100" value="55" aria-label="백색소음 크기">
+          <button type="button" class="mini-btn" id="noise-stop" hidden>정지</button>
+        </div>
+      </div>
+
+      <div class="rw-section">
+        <h3 class="rw-h">뱃지 <span id="dlg-rw-badge-count" class="count-badge">0</span></h3>
+        <div id="dlg-rw-badges" class="badge-grid"></div>
+      </div>
+
+      <p class="form-hint" id="dlg-rw-rules">포인트: 집중 시청 1분 +1P · 영상 완주 +10P · 포모도로 완주 +15P · 타임스탬프 메모 +2P</p>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-playlist" class="sheet" aria-labelledby="dlg-playlist-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-playlist-title">재생목록 일괄 가져오기</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="field">
+        <label class="field-label" for="playlist-url">유튜브 재생목록 링크</label>
+        <input id="playlist-url" class="text-input" type="text" inputmode="url" placeholder="https://www.youtube.com/playlist?list=..." autocomplete="off" autocapitalize="off" spellcheck="false">
+        <p id="playlist-status" class="form-hint" role="status"></p>
+      </div>
+      <p class="form-hint">목록 안의 영상을 한 번에 보관함(나중에 볼)으로 불러와요. 쇼츠(3분 이하)는 건너뛰고, 이미 보관함에 있는 영상은 그대로 둬요.</p>
+      <p class="form-hint">불러오려면 <strong>설정의 YouTube API 키</strong> 또는 <strong>검색 프록시 URL</strong>이 필요해요. 둘 다 없으면 공개 Invidious 서버로 한 번 더 시도해요.</p>
+      <div class="sheet-actions">
+        <button type="button" class="btn btn-ghost" data-close-dialog>닫기</button>
+        <button type="button" class="btn btn-primary btn-grow" id="playlist-import-btn">보관함으로 가져오기</button>
       </div>
     </div>
   </dialog>

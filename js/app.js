@@ -35,7 +35,37 @@ import {
 } from './storage.js';
 import { FocusPlayer } from './player.js';
 import { FocusTimer } from './timer.js';
-import { searchYouTube, SearchError, clearSearchCache } from './search.js';
+import {
+  searchYouTube,
+  SearchError,
+  clearSearchCache,
+  fetchPlaylist,
+  hasSearchAccess,
+  normalizeProxyUrl,
+  searchBackends,
+} from './search.js';
+import { NOISES, noiseById, NoiseEngine } from './noise.js';
+import {
+  POINT_RULES,
+  BADGES,
+  TITLES,
+  addPoints,
+  addSavedTime,
+  markActivity,
+  evaluateRewards,
+  weekStats,
+  unlockedNoises,
+  nextNoise,
+  titleName,
+  formatSavedTime,
+  localDateKey,
+} from './rewards.js';
+import {
+  parseChannelReference,
+  resolveChannel,
+  fetchChannelFeed,
+  fetchPlaylistInvidious,
+} from './feed.js';
 
 // ---------------------------------------------------------------------------
 // App state
@@ -61,6 +91,11 @@ let isSeeking = false;
 let lastPositionSavedAt = 0;
 let lockChipTimer = null;
 let audioCtx = null;
+let noiseEngine = null;
+let watchCredit = { lastAt: 0, seconds: 0 };
+let endedRewarded = false;
+let feedBusy = false;
+let playlistBusy = false;
 
 let editingVideoId = null;
 let sheetStatus = 'learning';
@@ -240,14 +275,25 @@ function wireDialogs() {
 // ---------------------------------------------------------------------------
 // Theme
 // ---------------------------------------------------------------------------
+const THEME_ORDER = ['dark', 'light', 'sketch'];
+const THEME_META = { dark: '#0b0e13', light: '#f3f5f8', sketch: '#ffffff' };
+const THEME_LABEL = { dark: '다크', light: '라이트', sketch: '스케치' };
+const THEME_ICON = { dark: '#i-moon', light: '#i-sun', sketch: '#i-sun' };
+
 function applyTheme(theme, { persist = true } = {}) {
-  const t = theme === 'light' ? 'light' : 'dark';
+  const t = THEME_ORDER.includes(theme) ? theme : 'dark';
   document.documentElement.dataset.theme = t;
   const meta = document.querySelector('meta[name="theme-color"]');
-  if (meta) meta.setAttribute('content', t === 'light' ? '#f3f5f8' : '#0b0e13');
-  if (els.themeToggleUse) els.themeToggleUse.setAttribute('href', t === 'dark' ? '#i-sun' : '#i-moon');
+  if (meta) meta.setAttribute('content', THEME_META[t]);
+  const next = THEME_ORDER[(THEME_ORDER.indexOf(t) + 1) % THEME_ORDER.length];
+  if (els.themeToggleUse) {
+    // Icon shows what pressing the button switches to.
+    const iconForNext = next === 'light' ? '#i-sun' : next === 'sketch' ? '#i-edit' : '#i-moon';
+    els.themeToggleUse.setAttribute('href', iconForNext);
+  }
   if (els.themeToggle) {
-    els.themeToggle.setAttribute('aria-label', t === 'dark' ? '라이트 모드로 전환' : '다크 모드로 전환');
+    els.themeToggle.setAttribute('aria-label', `${THEME_LABEL[next]} 모드로 전환`);
+    els.themeToggle.setAttribute('title', `${THEME_LABEL[next]} 모드로 전환 (${THEME_LABEL[t]} 사용 중)`);
   }
   if (els.themeSeg) updateSegActive(els.themeSeg, 'themeChoice', t);
   if (persist) {
@@ -260,7 +306,7 @@ function applyTheme(theme, { persist = true } = {}) {
 // Tabs & navigation
 // ---------------------------------------------------------------------------
 function switchTab(tab) {
-  const target = ['watch', 'library', 'search', 'settings'].includes(tab) ? tab : 'watch';
+  const target = ['watch', 'feed', 'library', 'search', 'settings'].includes(tab) ? tab : 'watch';
   activeTab = target;
 
   els.views.forEach((view) => {
@@ -276,6 +322,7 @@ function switchTab(tab) {
   });
 
   if (target === 'library') renderLibrary();
+  else if (target === 'feed') renderFeed();
   else if (target === 'search') renderSearchView();
   else if (target === 'settings') {
     renderSettings();
@@ -330,7 +377,7 @@ function handleLaunchParameters() {
   }
 
   const tab = params.get('tab');
-  if (tab && ['watch', 'library', 'search', 'settings'].includes(tab)) {
+  if (tab && ['watch', 'feed', 'library', 'search', 'settings'].includes(tab)) {
     cleanLaunchUrl();
     switchTab(tab);
   }
@@ -503,6 +550,7 @@ function initPlayer() {
     onError: handlePlayerError,
     onTime: handlePlayerTime,
     onRateChange: handleRateChange,
+    onAutoplayBlocked: handleAutoplayBlocked,
   });
 }
 
@@ -546,13 +594,26 @@ function updatePlayerOverlay() {
   const showSpinner = !playerHasError && (playerLoading || playerState === 'buffering');
   els.playerBuffering.hidden = !showSpinner;
 
+  const waitingState =
+    playerState === 'paused' || playerState === 'unstarted' || playerState === 'cued';
   const showBigPlay =
-    playerReady &&
-    !playerHasError &&
-    !playerEnded &&
-    !active &&
-    (playerState === 'paused' || playerState === 'unstarted' || playerState === 'cued');
+    playerReady && !playerHasError && !playerEnded && !active && waitingState;
   els.playerBigplay.hidden = !showBigPlay;
+
+  // With the lock on and playback not running, the centre of the player must
+  // stay tappable so the gesture reaches YouTube's own play button directly
+  // (mobile browsers refuse scripted playVideo() without that in-frame tap).
+  const tapToPlay =
+    Boolean(data.settings.lockPlayer) && playerReady && !playerHasError && !playerEnded && !active && waitingState;
+  els.playerFrame.classList.toggle('tap-to-play', tapToPlay);
+  if (els.playerGuardTop) els.playerGuardTop.hidden = !tapToPlay;
+  if (els.playerGuardBottom) els.playerGuardBottom.hidden = !tapToPlay;
+  if (els.playerScrim) {
+    els.playerScrim.setAttribute(
+      'aria-label',
+      tapToPlay ? '플레이어 영역 — 가운데를 누르면 재생' : '플레이어 영역 — 누르면 재생 또는 일시정지'
+    );
+  }
 
   els.playerEnded.hidden = !playerEnded || playerHasError;
   // Keep the thumbnail poster visible above the iframe until playback actually starts.
@@ -622,6 +683,8 @@ function startPlayer(video, { startTime = 0, autoplay = true } = {}) {
   playerHasError = false;
   playerEnded = false;
   hasStartedPlayback = false;
+  endedRewarded = false;
+  watchCredit = { lastAt: 0, seconds: 0 };
   playerState = 'unstarted';
   playRate = Number(data.settings.defaultRate) || 1;
   currentStartTime = Math.max(0, Math.floor(startTime || 0));
@@ -690,7 +753,10 @@ function handlePlayerReady({ duration, rate }) {
     els.timeTotal.textContent = formatTime(duration);
   }
 
-  if (currentStartTime > 0 && player) {
+  if (currentStartTime > 0 && player && player.options?.autoplay) {
+    // Only resume when this load actually asked for autoplay — toggling the
+    // lock while paused must not start playback on its own (seeking a cued
+    // YouTube player would also start it).
     player.seekTo(currentStartTime, true);
     if (!player.isActive()) player.play();
   }
@@ -706,11 +772,13 @@ function handlePlayerReady({ duration, rate }) {
 
 function handlePlayerState(state) {
   playerState = state;
+  watchCredit.lastAt = 0;
 
   if (state === 'playing') {
     playerEnded = false;
     hasStartedPlayback = true;
     els.playerEnded.hidden = true;
+    if (data.settings.lockPlayer) showLockChip('집중 잠금 — 유튜브 앱으로 나가지 않아요', 1600);
   }
   if (state === 'ended') {
     playerEnded = true;
@@ -721,11 +789,41 @@ function handlePlayerState(state) {
       persistNow();
     }
     renderEndedDoneState();
+    if (!endedRewarded) {
+      endedRewarded = true;
+      onVideoCompleted();
+    }
   }
   if (state === 'paused') {
     saveCurrentPosition();
   }
   updatePlayerOverlay();
+}
+
+function handleAutoplayBlocked() {
+  if (!currentVideoId) return;
+  updatePlayerOverlay();
+  if (data.settings.lockPlayer) {
+    showLockChip('플레이어 가운데를 탭하면 재생돼요', 2600);
+  }
+}
+
+function handlePlayerTap() {
+  if (!playerReady || playerHasError) {
+    if (!playerHasError) showLockChip('플레이어를 준비하고 있어요…', 1200);
+    return;
+  }
+  if (!player.togglePlay()) return;
+  if (player.autoplayBlocked) {
+    showLockChip('플레이어 가운데를 탭하면 재생돼요', 2600);
+    return;
+  }
+  showLockChip(
+    data.settings.lockPlayer
+      ? '집중 잠금 — 유튜브 앱으로 나가지 않아요'
+      : '직접 조작 모드 — 유튜브로 이동할 수 있어요',
+    1500
+  );
 }
 
 function handlePlayerError(code) {
@@ -803,6 +901,7 @@ function showPlayerError(codeOrKind) {
 
 function handlePlayerTime(current, duration) {
   if (!currentVideoId || playerHasError) return;
+  creditWatchTime();
   if (duration > 0) {
     currentDuration = duration;
     const video = currentVideo();
@@ -1003,6 +1102,7 @@ function setLockPlayer(locked) {
       { type: value ? 'info' : 'warn', duration: 2800 }
     );
   }
+  updatePlayerOverlay();
 }
 
 // ---------------------------------------------------------------------------
@@ -1053,10 +1153,17 @@ function addNote() {
   video.notes.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
   video.updatedAt = now;
   persistNow();
+  const prevPoints = data.rewards.lifetimePoints || 0;
+  data.rewards.notesAdded = (data.rewards.notesAdded || 0) + 1;
+  addPoints(data.rewards, POINT_RULES.note);
+  const noteBucket = data.rewards.daily[localDateKey()];
+  if (noteBucket) noteBucket.notes = (noteBucket.notes || 0) + 1;
+  const rewardResult = rewardChanged({ prevPoints, toastNew: false, persist: 'soon' });
   els.noteInput.value = '';
   renderNotes();
   renderPlayerMeta();
-  toast(`${formatTime(time)}에 메모를 기록했어요.`, { type: 'success', duration: 2200 });
+  toast(`${formatTime(time)}에 메모를 기록했어요. (+${POINT_RULES.note}P)`, { type: 'success', duration: 2200 });
+  toastUnlocks(rewardResult, rewardResult.unlockedNoises);
 }
 
 function findCurrentNote(noteId) {
@@ -1142,11 +1249,7 @@ function deleteNote(noteId) {
 // ---------------------------------------------------------------------------
 // Focus timer UI
 // ---------------------------------------------------------------------------
-const RING_CIRCUMFERENCE = 2 * Math.PI * 34;
-
 function initTimer() {
-  els.timerRingFg.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;
-  els.timerRingFg.style.strokeDashoffset = `${RING_CIRCUMFERENCE}`;
   timer = new FocusTimer({
     getConfig: () => ({ focusMin: data.settings.focusMin, breakMin: data.settings.breakMin }),
     onUpdate: renderTimer,
@@ -1181,12 +1284,41 @@ function renderTimer(snap) {
   const isStopwatch = snap.mode === 'stopwatch';
   const isBreak = snap.mode === 'pomodoro' && snap.phase === 'break';
 
-  const offset = RING_CIRCUMFERENCE * (1 - clamp(snap.progress, 0, 1));
-  els.timerRingFg.style.strokeDashoffset = `${offset}`;
+  // Time-Timer dial: pomodoro eats the coloured (remaining) wedge away
+  // clockwise as time runs; stopwatch grows its coloured wedge clockwise.
+  const progress = clamp(snap.progress, 0, 1);
+  const sweepDeg = progress * 360;
+  els.timerDial.style.setProperty('--sweep-deg', `${sweepDeg.toFixed(2)}deg`);
+  els.timerDial.dataset.progress = progress.toFixed(3);
+  els.timerDial.dataset.sweepDeg = sweepDeg.toFixed(1);
 
   els.timerCard.classList.toggle('is-break', isBreak);
   els.timerCard.classList.toggle('is-running', snap.status === 'running');
   els.timerCard.classList.toggle('is-stopwatch', isStopwatch);
+
+  const remainingPct = Math.round((1 - progress) * 100);
+  const elapsedPct = Math.round(progress * 100);
+  let liveLegend;
+  let restLegend;
+  let dialLabel;
+  if (isStopwatch) {
+    liveLegend = `경과 ${elapsedPct}%`;
+    restLegend = '남은 1분 칸';
+    dialLabel = `스톱워치 — 이번 분 ${elapsedPct}% 경과`;
+  } else if (isBreak) {
+    liveLegend = `휴식 잔여 ${remainingPct}%`;
+    restLegend = `경과 ${elapsedPct}%`;
+    dialLabel = `휴식 시간 — ${remainingPct}% 남음`;
+  } else {
+    liveLegend = `잔여 ${remainingPct}%`;
+    restLegend = `경과 ${elapsedPct}%`;
+    dialLabel = `집중 시간 — ${remainingPct}% 남음`;
+  }
+  if (els.timerLegendLive.textContent !== liveLegend) els.timerLegendLive.textContent = liveLegend;
+  if (els.timerLegendRest.textContent !== restLegend) els.timerLegendRest.textContent = restLegend;
+  if (els.timerDial.getAttribute('aria-label') !== dialLabel) {
+    els.timerDial.setAttribute('aria-label', dialLabel);
+  }
 
   let timeText;
   if (isStopwatch) {
@@ -1216,7 +1348,9 @@ function renderTimer(snap) {
   const idleAtStart =
     snap.status === 'idle' &&
     ((isStopwatch && snap.timeMs < 50) ||
-      (!isStopwatch && snap.phase === 'focus' && Math.abs(snap.timeMs - snap.totalMs) < 50));
+      (!isStopwatch &&
+        snap.phase === 'focus' &&
+        Math.abs(snap.timeMs - Number(data.settings.focusMin) * 60000) < 50));
   els.timerReset.disabled = idleAtStart;
   els.timerSkip.hidden = !(snap.mode === 'pomodoro' && snap.phase === 'break');
 
@@ -1225,6 +1359,20 @@ function renderTimer(snap) {
   els.timerPresetChips.forEach((chip) => {
     chip.classList.toggle('active', Number(chip.dataset.focus) === Number(data.settings.focusMin));
   });
+  if (els.timerCustomInput && document.activeElement !== els.timerCustomInput) {
+    const value = String(data.settings.focusMin);
+    if (els.timerCustomInput.value !== value) els.timerCustomInput.value = value;
+  }
+  if (els.timerAdjust) els.timerAdjust.hidden = isStopwatch;
+  if (els.timerMinus5) els.timerMinus5.disabled = isStopwatch || snap.timeMs <= 5 * 60000 + 500;
+  if (els.timerPlus5) els.timerPlus5.disabled = isStopwatch;
+  if (els.timerPlus10) els.timerPlus10.disabled = isStopwatch;
+  if (els.timerAdjustHint) {
+    const totalMin = Math.round((snap.totalMs || 0) / 60000);
+    els.timerAdjustHint.textContent = isStopwatch
+      ? ''
+      : `현재 세션 ${totalMin}분 · 원하는 만큼 얹어 보세요`;
+  }
 
   let chipText = '타이머';
   if (snap.status === 'running' || snap.status === 'paused') {
@@ -1317,13 +1465,23 @@ function notify(title, body) {
   }
 }
 
-function handleTimerComplete({ type }) {
+function handleTimerComplete({ type, sessionMin }) {
   if (type === 'focus') {
     playChime('focus');
     vibrate([180, 90, 180]);
+    const minutes = Math.max(1, Math.round(Number(sessionMin) || Number(data.settings.focusMin) || 25));
+    const sec = minutes * 60;
+    const prevPoints = data.rewards.lifetimePoints || 0;
+    addSavedTime(data.rewards, sec, 'pomodoro');
+    addPoints(data.rewards, POINT_RULES.pomodoroComplete);
+    const rewardResult = rewardChanged({ prevPoints, toastNew: false, persist: 'now' });
     const body = `${data.settings.breakMin}분 휴식 시간이에요. 잠시 눈을 쉬어 보세요.`;
     notify('집중 완료!', body);
-    toast(`집중 완료! ${data.settings.breakMin}분 휴식 시간이에요.`, { type: 'success', duration: 5000 });
+    toast(
+      `집중 완료! +${POINT_RULES.pomodoroComplete}P · ${formatSavedTime(sec)} 되찾았어요. ${data.settings.breakMin}분 휴식 시간이에요.`,
+      { type: 'success', duration: 5200 }
+    );
+    toastUnlocks(rewardResult, rewardResult.unlockedNoises);
   } else {
     playChime('break');
     vibrate([120]);
@@ -1339,6 +1497,847 @@ function setFocusMin(min) {
   timer.configure();
   renderSettings();
   renderTimer(timer.getSnapshot());
+}
+
+function applyCustomFocus(input) {
+  if (!input) return;
+  const raw = String(input.value ?? '').trim();
+  const num = Number(raw);
+  if (!raw || !Number.isFinite(num)) {
+    toast('집중 시간은 1~180 사이의 숫자로 입력해 주세요.', { type: 'warn', duration: 2400 });
+    input.focus();
+    return;
+  }
+  const rounded = Math.round(num);
+  const value = clamp(rounded, 1, 180);
+  input.blur();
+  setFocusMin(value);
+  if (value !== num) {
+    toast('집중 시간은 1분에서 180분 사이로 맞춰 주세요.', { type: 'warn', duration: 2600 });
+  } else {
+    toast(`집중 시간을 ${value}분으로 설정했어요.`, { type: 'success', duration: 2000 });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Focus rewards (saved time, streak, points, badges, white noise)
+// ---------------------------------------------------------------------------
+function noiseUnlockedIds() {
+  return unlockedNoises(data.rewards).map((n) => n.id);
+}
+
+function toastUnlocks(result = {}, unlockedNoiseIds = []) {
+  const earnedBadges = result.earnedBadges || [];
+  const newTitles = result.newTitles || [];
+  const parts = [];
+  if (earnedBadges.length) parts.push(`뱃지 획득: ${earnedBadges[0].emoji} ${earnedBadges[0].name}`);
+  if (unlockedNoiseIds.length) {
+    const n = NOISES.find((x) => x.id === unlockedNoiseIds[0]);
+    if (n) parts.push(`새 소리 해금: ${n.emoji} ${n.name}`);
+  }
+  if (newTitles.length) parts.push(`새 칭호: ${newTitles[0].name}`);
+  if (parts.length) toast(parts.join(' · '), { type: 'success', duration: 4200 });
+}
+
+function rewardChanged({ prevPoints = null, toastNew = true, persist = 'soon' } = {}) {
+  const beforeIds =
+    prevPoints == null ? null : new Set(NOISES.filter((n) => prevPoints >= n.need).map((n) => n.id));
+  const result = evaluateRewards(data.rewards);
+  const unlocked = beforeIds
+    ? unlockedNoises(data.rewards)
+        .map((n) => n.id)
+        .filter((id) => !beforeIds.has(id))
+    : [];
+  result.unlockedNoises = unlocked;
+  if (persist === 'now') persistNow();
+  else persistSoon();
+  renderRewards();
+  if (toastNew) toastUnlocks(result, unlocked);
+  return result;
+}
+
+function creditWatchTime() {
+  if (!playerReady || playerHasError) return;
+  const now = Date.now();
+  if (!watchCredit.lastAt) {
+    watchCredit.lastAt = now;
+    return;
+  }
+  const delta = Math.min(4000, Math.max(0, now - watchCredit.lastAt));
+  watchCredit.lastAt = now;
+  if (playerState !== 'playing') return;
+  watchCredit.seconds += delta / 1000;
+  if (watchCredit.seconds < 60) return;
+  while (watchCredit.seconds >= 60) {
+    watchCredit.seconds -= 60;
+    const prevPoints = data.rewards.lifetimePoints || 0;
+    data.rewards.watchSec = (data.rewards.watchSec || 0) + 60;
+    addPoints(data.rewards, POINT_RULES.perMinuteWatch);
+    const bucket = data.rewards.daily[localDateKey()];
+    if (bucket) bucket.watchSec = (bucket.watchSec || 0) + 60;
+    rewardChanged({ prevPoints, toastNew: true, persist: 'soon' });
+  }
+}
+
+function onVideoCompleted() {
+  const video = currentVideo();
+  const sec = Math.max(0, Math.round(Number(video?.duration) || currentDuration || 0));
+  const prevPoints = data.rewards.lifetimePoints || 0;
+  addSavedTime(data.rewards, sec, 'video');
+  addPoints(data.rewards, POINT_RULES.videoComplete);
+  const result = rewardChanged({ prevPoints, toastNew: false, persist: 'now' });
+  toast(`영상 완주! +${POINT_RULES.videoComplete}P · ${formatSavedTime(sec)} 되찾았어요`, {
+    type: 'success',
+    duration: 4400,
+  });
+  toastUnlocks(result, result.unlockedNoises);
+  renderRecent();
+  if (activeTab === 'library') renderLibrary();
+}
+
+function getNoiseEngine() {
+  if (!noiseEngine) noiseEngine = new NoiseEngine();
+  return noiseEngine;
+}
+
+function toggleNoise(id) {
+  const unlocked = new Set(noiseUnlockedIds());
+  const info = noiseById(id);
+  if (!info) return;
+  if (!unlocked.has(id)) {
+    toast(`아직 잠긴 소리예요. ${info.need}P를 모으면 열려요.`, { type: 'warn', duration: 2400 });
+    return;
+  }
+  const engine = getNoiseEngine();
+  try {
+    engine.toggle(id);
+  } catch (error) {
+    toast(error?.message || '이 브라우저에서는 소리를 합성할 수 없어요.', { type: 'error', duration: 2600 });
+    return;
+  }
+  renderRewards();
+  if (engine.current) toast(`${info.emoji} ${info.name} 재생 중`, { duration: 1800 });
+}
+
+function stopNoise() {
+  if (noiseEngine) noiseEngine.stop();
+  renderRewards();
+}
+
+function renderRewards() {
+  const r = data.rewards;
+  if (!r) return;
+  const week = weekStats(r);
+  const savedText = formatSavedTime(r.savedSec);
+  const streakText = `${r.streak || 0}일`;
+  const pointsText = `${r.lifetimePoints || 0}P`;
+  const title = titleName(r.activeTitle);
+  const playing = noiseEngine?.current || null;
+
+  if (els.rwSaved) els.rwSaved.textContent = savedText;
+  if (els.rwStreak) els.rwStreak.textContent = streakText;
+  if (els.rwPoints) els.rwPoints.textContent = pointsText;
+  if (els.rwTitle) {
+    els.rwTitle.hidden = !title;
+    if (title) els.rwTitle.textContent = `칭호 · ${title}`;
+  }
+  const next = nextNoise(r);
+  if (els.rwNext) {
+    els.rwNext.textContent = next
+      ? `다음 해금: ${next.emoji} ${next.name} — ${Math.max(0, next.need - (r.lifetimePoints || 0))}P 더 모으면 열려요 (${r.lifetimePoints || 0}/${next.need}P)`
+      : '모든 집중 백색소음이 열렸어요. 오늘도 차분히 집중해 보세요!';
+  }
+  if (els.rwNoiseQuick) {
+    const label = playing ? `${noiseById(playing)?.name || '소리'} 끄기` : '빗소리 켜기';
+    els.rwNoiseQuick.innerHTML = `${icon(playing ? 'pause' : 'wave', 'ic-sm')}${esc(label)}`;
+    els.rwNoiseQuick.setAttribute('aria-pressed', playing ? 'true' : 'false');
+  }
+
+  if (els.dlgRwSaved) {
+    els.dlgRwSaved.textContent = savedText;
+    els.dlgRwStreak.textContent = streakText;
+    els.dlgRwBest.textContent = `최고 ${r.bestStreak || 0}일`;
+    els.dlgRwPoints.textContent = pointsText;
+    els.dlgRwWeek.textContent = `주간 +${week.points}P`;
+    els.dlgRwCompletions.textContent = `${r.completions || 0}회`;
+    els.dlgRwPomo.textContent = `포모도로 ${r.pomodoros || 0}회`;
+  }
+  if (els.dlgRwWeekbars) {
+    const scores = week.days.map((d) => (d.completions || 0) * 2 + (d.pomodoros || 0));
+    const maxScore = Math.max(1, ...scores);
+    const todayKey = localDateKey();
+    els.dlgRwWeekbars.innerHTML = week.days
+      .map((d, index) => {
+        const score = scores[index];
+        const height = score > 0 ? Math.max(12, Math.round((score / maxScore) * 100)) : 5;
+        return `<div class="rw-weekbar ${d.key === todayKey ? 'is-today' : ''}" title="${d.key} · 완주 ${d.completions || 0} · 포모도로 ${d.pomodoros || 0}">
+          <i style="height:${height}%"></i><span>${d.weekday}</span>
+        </div>`;
+      })
+      .join('');
+  }
+  if (els.dlgRwActiveTitle) {
+    els.dlgRwActiveTitle.textContent = title
+      ? `현재 칭호: ${title}`
+      : '아직 칭호가 없어요 — 활동으로 칭호를 해금해 보세요.';
+  }
+  if (els.dlgRwTitles) {
+    els.dlgRwTitles.innerHTML = TITLES.map((t) => {
+      const has = (r.titles || []).includes(t.id);
+      return `<button type="button" class="chip-btn chip-btn-sm ${
+        has && r.activeTitle === t.id ? 'active' : ''
+      }" data-title-id="${esc(t.id)}" ${has ? '' : 'disabled'} title="${esc(t.desc)}">${
+        has ? esc(t.name) : `🔒 ${esc(t.name)}`
+      }</button>`;
+    }).join('');
+  }
+  if (els.dlgRwNoises) {
+    const pts = r.lifetimePoints || 0;
+    els.dlgRwNoises.innerHTML = NOISES.map((n) => {
+      const unlocked = pts >= n.need;
+      const isPlaying = playing === n.id;
+      return `<div class="noise-item ${unlocked ? '' : 'is-locked'} ${isPlaying ? 'is-playing' : ''}" data-noise-row="${n.id}">
+        <span class="noise-emoji" aria-hidden="true">${n.emoji}</span>
+        <div class="noise-info"><strong>${esc(n.name)}</strong><small>${
+          unlocked ? esc(n.desc) : `${n.need}P에 해금 — ${Math.max(0, n.need - pts)}P 남음`
+        }</small></div>
+        <button type="button" class="mini-btn" data-noise-toggle="${n.id}" ${
+        unlocked ? '' : 'disabled'
+      } aria-pressed="${isPlaying ? 'true' : 'false'}">${isPlaying ? '정지' : '재생'}</button>
+      </div>`;
+    }).join('');
+  }
+  if (els.noiseStop) els.noiseStop.hidden = !playing;
+
+  const earnedIds = new Set((r.badges || []).map((b) => b.id));
+  if (els.dlgRwBadgeCount) els.dlgRwBadgeCount.textContent = `${earnedIds.size}/${BADGES.length}`;
+  if (els.dlgRwBadges) {
+    els.dlgRwBadges.innerHTML = BADGES.map((b) => {
+      const has = earnedIds.has(b.id);
+      return `<div class="badge ${has ? 'is-earned' : 'is-locked'}" data-badge="${b.id}">
+        <span class="badge-emoji" aria-hidden="true">${has ? b.emoji : '🔒'}</span>
+        <div><strong>${esc(b.name)}</strong><small>${esc(b.desc)}</small></div>
+      </div>`;
+    }).join('');
+  }
+}
+
+function openRewardsDialog() {
+  evaluateRewards(data.rewards);
+  renderRewards();
+  if (els.dlgRewards && !els.dlgRewards.open) els.dlgRewards.showModal();
+}
+
+// ---------------------------------------------------------------------------
+// Notes export — markdown note & study certificate image card (Canvas PNG)
+// ---------------------------------------------------------------------------
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function sortedNotes(video) {
+  return [...(video.notes || [])].sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+}
+
+function buildNotesMarkdown(video) {
+  const notes = sortedNotes(video);
+  const lines = [];
+  lines.push(`# ${video.title || video.id}`);
+  if (video.author) lines.push('', `- 채널: ${video.author}`);
+  lines.push(`- 영상 링크: https://www.youtube.com/watch?v=${video.id}`);
+  if (video.duration > 0) lines.push(`- 영상 길이: ${formatTime(video.duration)}`);
+  lines.push(`- 내보낸 날짜: ${localDateKey()}`);
+  lines.push('', `## 타임스탬프 메모 (${notes.length})`, '');
+  if (!notes.length) lines.push('_아직 메모가 없어요._');
+  for (const note of notes) {
+    const text = String(note.text || '').replace(/\n/g, '\n  ');
+    lines.push(
+      `- **[${formatTime(note.time)}](https://www.youtube.com/watch?v=${video.id}&t=${Math.max(0, Math.floor(note.time))}s)** — ${text}`
+    );
+  }
+  lines.push(
+    '',
+    '---',
+    '',
+    `No Distraction · 되찾은 시간 ${formatSavedTime(data.rewards.savedSec)} · 집중 포인트 ${data.rewards.lifetimePoints || 0}P · 연속 ${data.rewards.streak || 0}일`
+  );
+  return lines.join('\n');
+}
+
+function exportNotesMarkdown() {
+  const video = currentVideo();
+  if (!video) return;
+  const md = buildNotesMarkdown(video);
+  downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `no-distraction-notes-${video.id}.md`);
+  toast('타임스탬프 메모를 마크다운(.md)으로 내보냈어요.', { type: 'success', duration: 2600 });
+}
+
+function wrapCanvasLines(ctx, text, maxWidth, maxLines) {
+  const source = String(text || '').replace(/\r/g, '');
+  const out = [];
+  let truncated = false;
+  const paragraphs = source.split('\n');
+  for (const para of paragraphs) {
+    let line = '';
+    for (const ch of Array.from(para)) {
+      const next = line + ch;
+      if (ctx.measureText(next).width > maxWidth && line) {
+        out.push(line);
+        line = ch;
+        if (out.length >= maxLines) {
+          truncated = true;
+          break;
+        }
+      } else {
+        line = next;
+      }
+    }
+    if (truncated) break;
+    out.push(line);
+    if (out.length >= maxLines) {
+      truncated = true;
+      break;
+    }
+  }
+  if (out.length > maxLines) {
+    out.length = maxLines;
+    truncated = true;
+  }
+  if (truncated && out.length) {
+    const last = out[out.length - 1];
+    out[out.length - 1] = `${last.slice(0, Math.max(1, last.length - 1))}…`;
+  }
+  return out;
+}
+
+function exportNotesCard() {
+  const video = currentVideo();
+  if (!video) return;
+  const notes = sortedNotes(video);
+  if (!notes.length) {
+    toast('먼저 타임스탬프 메모를 남겨 주세요.', { type: 'warn', duration: 2400 });
+    return;
+  }
+  const W = 1080;
+  const H = 1350;
+  const canvas = document.createElement('canvas');
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    toast('이 브라우저에서는 이미지 카드를 만들 수 없어요.', { type: 'error', duration: 2400 });
+    return;
+  }
+  const font = (weight, size) =>
+    `${weight} ${size}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif`;
+
+  // paper + ink frame + matcha header band (matches the sketch theme, crisp solid lines only)
+  ctx.fillStyle = '#ffffff';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(34, 34, W - 68, H - 68);
+  ctx.fillStyle = '#A4B080';
+  ctx.fillRect(39, 39, W - 78, 152);
+  ctx.fillStyle = '#111111';
+  ctx.font = font(800, 54);
+  ctx.fillText('NO DISTRACTION', 78, 112);
+  ctx.font = font(700, 30);
+  ctx.fillText('집중 학습 인증 카드', 78, 156);
+
+  ctx.font = font(800, 50);
+  const titleLines = wrapCanvasLines(ctx, video.title || video.id, W - 156, 2);
+  let y = 282;
+  for (const line of titleLines) {
+    ctx.fillText(line, 78, y);
+    y += 64;
+  }
+  ctx.font = font(600, 30);
+  ctx.fillStyle = '#4c4c4c';
+  const meta = [
+    video.author || '',
+    video.duration > 0 ? `길이 ${formatTime(video.duration)}` : '',
+    localDateKey(),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  ctx.fillText(meta, 78, y + 4);
+  y += 56;
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(78, y);
+  ctx.lineTo(W - 78, y);
+  ctx.stroke();
+  y += 70;
+
+  const footerTop = H - 214;
+  const maxItems = 8;
+  for (let i = 0; i < notes.length && i < maxItems; i += 1) {
+    const note = notes[i];
+    if (y > footerTop - 80) break;
+    ctx.font = font(800, 34);
+    ctx.fillStyle = '#111111';
+    ctx.fillText(formatTime(note.time), 78, y);
+    ctx.font = font(600, 33);
+    const lines = wrapCanvasLines(ctx, note.text, W - 78 - 78 - 200, 2);
+    let ly = y;
+    for (const line of lines) {
+      ctx.fillText(line, 78 + 186, ly);
+      ly += 46;
+    }
+    y = ly + 26;
+  }
+  if (notes.length > maxItems) {
+    ctx.font = font(600, 28);
+    ctx.fillStyle = '#4c4c4c';
+    ctx.fillText(`외 ${notes.length - maxItems}개 메모`, 78, Math.min(y, footerTop - 26));
+  }
+
+  ctx.fillStyle = '#A4B080';
+  ctx.fillRect(39, footerTop, W - 78, H - 39 - footerTop);
+  ctx.strokeStyle = '#111111';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(39, footerTop);
+  ctx.lineTo(W - 39, footerTop);
+  ctx.stroke();
+  ctx.fillStyle = '#111111';
+  ctx.font = font(800, 38);
+  ctx.fillText(`되찾은 시간 ${formatSavedTime(data.rewards.savedSec)}`, 78, footerTop + 76);
+  ctx.font = font(700, 30);
+  const tName = titleName(data.rewards.activeTitle);
+  ctx.fillText(
+    `집중 포인트 ${data.rewards.lifetimePoints || 0}P · 연속 ${data.rewards.streak || 0}일${tName ? ` · 칭호 ${tName}` : ''}`,
+    78,
+    footerTop + 132
+  );
+
+  const filename = `no-distraction-card-${video.id}.png`;
+  const deliver = (blob) => {
+    if (!blob) {
+      toast('이미지 카드를 만들지 못했어요.', { type: 'error', duration: 2400 });
+      return;
+    }
+    downloadBlob(blob, filename);
+    toast('학습 인증 카드(PNG)를 내려받았어요.', { type: 'success', duration: 2600 });
+  };
+  if (typeof canvas.toBlob === 'function') {
+    canvas.toBlob(deliver, 'image/png');
+  } else {
+    try {
+      const dataUrl = canvas.toDataURL('image/png');
+      const bin = atob(dataUrl.split(',')[1]);
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+      deliver(new Blob([bytes], { type: 'image/png' }));
+    } catch (error) {
+      deliver(null);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Subscription feed (channel RSS, no YouTube visit) & playlist import
+// ---------------------------------------------------------------------------
+function setFeedStatus(message, kind = '') {
+  if (!els.feedStatus) return;
+  if (!message) {
+    els.feedStatus.hidden = true;
+    els.feedStatus.textContent = '';
+    els.feedStatus.className = 'feed-status';
+    return;
+  }
+  els.feedStatus.hidden = false;
+  els.feedStatus.textContent = message;
+  els.feedStatus.className = `feed-status${kind ? ` is-${kind}` : ''}`;
+}
+
+function fmtPublished(publishedAt) {
+  if (!publishedAt) return '';
+  const t = Date.parse(publishedAt);
+  if (Number.isNaN(t)) return publishedAt;
+  return formatRelativeDate(t);
+}
+
+function upsertLibraryItem(item, { status = 'todo', folder = null, tags = [] } = {}) {
+  const existing = getVideo(item.id);
+  if (existing) {
+    if (folder && !existing.folder) existing.folder = folder;
+    existing.tags = normalizeTags([...(existing.tags || []), ...tags]);
+    if (!existing.title && item.title) {
+      existing.title = item.title;
+      existing.metaLoaded = true;
+    }
+    if (!existing.duration && item.duration) existing.duration = item.duration;
+    existing.updatedAt = Date.now();
+    return { video: existing, created: false };
+  }
+  const now = Date.now();
+  const video = createVideoRecord(item.id, {
+    title: item.title || '',
+    author: item.author || '',
+    thumbnail: item.thumbnail || thumbnailUrl(item.id),
+    status,
+    folder,
+    tags: normalizeTags(tags),
+    duration: item.duration || 0,
+    metaLoaded: Boolean(item.title),
+    addedAt: now,
+    updatedAt: now,
+    lastWatchedAt: 0,
+    lastPosition: 0,
+  });
+  data.videos.unshift(video);
+  return { video, created: true };
+}
+
+function feedVideoCardHtml(channel, item) {
+  const saved = Boolean(getVideo(item.id));
+  return `<article class="feed-video" data-feed-video="${esc(item.id)}">
+    <div class="feed-video-thumb"><img src="${esc(item.thumbnail || thumbnailUrl(item.id))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>
+    <div class="feed-video-body">
+      <p class="feed-video-title">${esc(item.title || '제목 없음')}</p>
+      <p class="feed-video-meta">${esc(fmtPublished(item.publishedAt) || '새 영상')}</p>
+      <div class="feed-video-actions">
+        <button type="button" class="mini-btn" data-feed-action="watch" data-video-id="${esc(item.id)}">▶ 시청</button>
+        <button type="button" class="mini-btn" data-feed-action="save" data-video-id="${esc(item.id)}" ${
+    saved ? 'disabled' : ''
+  }>${saved ? '보관됨 ✓' : '+ 보관함'}</button>
+      </div>
+    </div>
+  </article>`;
+}
+
+function renderFeed() {
+  if (!els.feedChannels) return;
+  const channels = data.feed?.channels || [];
+  if (els.feedEmpty) els.feedEmpty.hidden = channels.length > 0;
+  if (!channels.length) {
+    els.feedChannels.innerHTML = '';
+    return;
+  }
+  els.feedChannels.innerHTML = channels
+    .map((channel) => {
+      const initial = (channel.title || channel.handle || channel.channelId || '?')
+        .replace('@', '')
+        .slice(0, 1)
+        .toUpperCase();
+      const videos = (channel.videos || [])
+        .map((item) => feedVideoCardHtml(channel, { ...item, author: item.author || channel.title }))
+        .join('');
+      const updated = channel.lastFetchedAt ? ` · ${formatRelativeDate(channel.lastFetchedAt)} 확인` : '';
+      return `<section class="feed-channel" data-channel-id="${esc(channel.channelId)}">
+        <div class="feed-channel-head">
+          <div class="feed-channel-title">
+            <span class="feed-avatar" aria-hidden="true">${esc(initial)}</span>
+            <div><strong>${esc(channel.title || channel.handle || channel.channelId)}</strong><small>${esc(
+        channel.handle || channel.channelId
+      )}${esc(updated)}</small></div>
+          </div>
+          <div class="feed-channel-actions">
+            <button type="button" class="icon-btn" data-feed-action="refresh" data-channel-id="${esc(
+              channel.channelId
+            )}" aria-label="채널 새로고침" title="새로고침">${icon('refresh')}</button>
+            <button type="button" class="icon-btn" data-feed-action="remove" data-channel-id="${esc(
+              channel.channelId
+            )}" aria-label="채널 삭제" title="삭제">${icon('trash')}</button>
+          </div>
+        </div>
+        <div class="feed-videos">${
+          videos || '<p class="form-hint">아직 불러온 영상이 없어요. 새로고침을 눌러 보세요.</p>'
+        }</div>
+      </section>`;
+    })
+    .join('');
+}
+
+function mapFeedItems(items) {
+  return (items || []).map((it) => ({
+    id: it.id,
+    title: it.title || '',
+    author: it.author || '',
+    thumbnail: it.thumbnail || thumbnailUrl(it.id),
+    publishedAt: it.publishedAt || '',
+  }));
+}
+
+async function fetchAndStoreChannel({ channelId, title = '', handle = '', input = '' }) {
+  const feed = await fetchChannelFeed(channelId, { proxyUrl: data.settings.searchProxyUrl });
+  const now = Date.now();
+  let channel = data.feed.channels.find((c) => c.channelId === channelId);
+  if (!channel) {
+    channel = {
+      id: uid('channel'),
+      channelId,
+      input,
+      title: title || feed.title || '',
+      handle,
+      thumbnail: '',
+      addedAt: now,
+      lastFetchedAt: now,
+      videos: [],
+    };
+    data.feed.channels.unshift(channel);
+  }
+  if (!channel.title) channel.title = feed.title || title || channel.handle || channelId;
+  if (handle && !channel.handle) channel.handle = handle;
+  if (input) channel.input = input;
+  channel.videos = mapFeedItems(feed.items);
+  channel.lastFetchedAt = now;
+  persistNow();
+  return { channel, feed };
+}
+
+async function refreshFeedChannel(channelId) {
+  const channel = data.feed.channels.find((c) => c.channelId === channelId);
+  if (!channel) return false;
+  const feed = await fetchChannelFeed(channelId, { proxyUrl: data.settings.searchProxyUrl });
+  channel.videos = mapFeedItems(feed.items);
+  if (!channel.title) channel.title = feed.title || channel.channelId;
+  channel.lastFetchedAt = Date.now();
+  persistNow();
+  return true;
+}
+
+async function addChannelFromInput(rawInput) {
+  if (feedBusy) return false;
+  const raw = String(rawInput || '').trim();
+  if (!raw) {
+    toast('채널 주소나 @핸들을 입력해 주세요.', { duration: 2000 });
+    return false;
+  }
+  feedBusy = true;
+  setFeedStatus('채널을 확인하고 최신 영상을 불러오는 중…');
+  try {
+    const resolved = await resolveChannel(raw, { proxyUrl: data.settings.searchProxyUrl });
+    const existing = data.feed.channels.find((c) => c.channelId === resolved.channelId);
+    if (existing) {
+      await refreshFeedChannel(resolved.channelId);
+      renderFeed();
+      setFeedStatus(`이미 등록된 채널이에요. 최신 영상으로 새로고침했어요. (${existing.title || existing.channelId})`, 'success');
+      feedBusy = false;
+      return true;
+    }
+    const { channel, feed } = await fetchAndStoreChannel({
+      channelId: resolved.channelId,
+      title: resolved.title,
+      handle: resolved.handle || parseChannelReference(raw)?.handle || '',
+      input: raw,
+    });
+    renderFeed();
+    setFeedStatus(
+      `'${channel.title || channel.channelId}' 채널을 등록했어요 · 새 영상 ${feed.items.length}개${
+        feed.shortsExcluded ? ` · 쇼츠 ${feed.shortsExcluded}개 제외` : ''
+      }`,
+      'success'
+    );
+    toast('구독 채널을 추가했어요.', { type: 'success', duration: 2400 });
+    feedBusy = false;
+    return true;
+  } catch (error) {
+    setFeedStatus(error?.message || '채널을 불러오지 못했어요.', 'error');
+    feedBusy = false;
+    return false;
+  }
+}
+
+async function refreshAllFeeds() {
+  const channels = data.feed.channels || [];
+  if (!channels.length) {
+    toast('등록한 채널이 없어요. 먼저 채널을 추가해 주세요.', { duration: 2200 });
+    return;
+  }
+  if (feedBusy) return;
+  feedBusy = true;
+  setFeedStatus('등록한 채널의 새 영상을 확인하는 중…');
+  let okCount = 0;
+  let failCount = 0;
+  for (const channel of channels) {
+    try {
+      await refreshFeedChannel(channel.channelId);
+      okCount += 1;
+    } catch (error) {
+      failCount += 1;
+    }
+  }
+  renderFeed();
+  feedBusy = false;
+  setFeedStatus(
+    failCount
+      ? `${okCount}개 채널 업데이트 · ${failCount}개는 불러오지 못했어요.`
+      : `${okCount}개 채널을 새로고침했어요.`,
+    failCount ? 'error' : 'success'
+  );
+}
+
+async function subscribeFromSearch(channelId, channelTitle) {
+  if (!channelId) {
+    toast('이 결과에는 채널 정보가 없어요.', { duration: 2200 });
+    return;
+  }
+  if ((data.feed.channels || []).some((c) => c.channelId === channelId)) {
+    switchTab('feed');
+    return;
+  }
+  toast(`'${channelTitle || '채널'}' 구독 중…`, { duration: 1800 });
+  try {
+    const { channel, feed } = await fetchAndStoreChannel({
+      channelId,
+      title: channelTitle,
+      handle: '',
+      input: channelTitle || channelId,
+    });
+    renderSearchResults();
+    renderFeed();
+    toast(`구독 채널에 추가했어요 · 새 영상 ${feed.items.length}개`, {
+      type: 'success',
+      duration: 3200,
+      actionLabel: '피드 보기',
+      onAction: () => switchTab('feed'),
+    });
+  } catch (error) {
+    toast(error?.message || '채널 피드를 불러오지 못했어요.', { type: 'error', duration: 3200 });
+  }
+}
+
+function findFeedItem(videoId) {
+  for (const channel of data.feed.channels || []) {
+    const item = (channel.videos || []).find((v) => v.id === videoId);
+    if (item) return { channel, item };
+  }
+  return null;
+}
+
+function openFeedVideo(videoId, { play = true } = {}) {
+  const found = findFeedItem(videoId);
+  if (!found) return;
+  const { channel, item } = found;
+  const tag = channel.title || '피드';
+  if (play) {
+    upsertLibraryItem({ ...item, author: item.author || channel.title }, { status: 'learning', tags: [tag] });
+    persistNow();
+    renderLibrary();
+    renderSettingsStats();
+    openVideo(videoId);
+    return;
+  }
+  const { created } = upsertLibraryItem({ ...item, author: item.author || channel.title }, { status: 'todo', tags: [tag] });
+  persistNow();
+  renderFeed();
+  renderLibrary();
+  renderSettingsStats();
+  toast(created ? '피드에서 보관함(나중에 볼)에 저장했어요.' : '이미 보관함에 있어요.', {
+    type: created ? 'success' : 'info',
+    duration: 2400,
+    actionLabel: '보관함',
+    onAction: () => switchTab('library'),
+  });
+}
+
+function openPlaylistDialog() {
+  if (els.playlistStatus) {
+    els.playlistStatus.textContent = '';
+    els.playlistStatus.className = 'form-hint';
+  }
+  if (els.dlgPlaylist && !els.dlgPlaylist.open) els.dlgPlaylist.showModal();
+  setTimeout(() => els.playlistUrl?.focus(), 40);
+}
+
+function parsePlaylistId(text) {
+  const raw = String(text || '').trim();
+  const m = raw.match(/[?&]list=([\w-]+)/) || raw.match(/^([\w-]{10,})$/);
+  return m ? m[1] : '';
+}
+
+async function importPlaylist() {
+  if (playlistBusy) return;
+  const listId = parsePlaylistId(els.playlistUrl.value);
+  const setStatus = (text, error = false) => {
+    if (!els.playlistStatus) return;
+    els.playlistStatus.textContent = text;
+    els.playlistStatus.className = `form-hint${error ? ' is-error' : ''}`;
+  };
+  if (!listId) {
+    setStatus('재생목록 주소에서 list= 값을 찾지 못했어요. 예: https://www.youtube.com/playlist?list=PL…', true);
+    return;
+  }
+  playlistBusy = true;
+  els.playlistImportBtn.disabled = true;
+  setStatus('재생목록을 불러오는 중…');
+  const settings = data.settings;
+  let result = null;
+  if (hasSearchAccess(settings)) {
+    try {
+      result = await fetchPlaylist(listId, {
+        apiKey: settings.apiKey,
+        proxyUrl: settings.searchProxyUrl,
+        maxItems: 100,
+      });
+    } catch (error) {
+      result = null;
+    }
+  }
+  if (!result || !result.items?.length) {
+    setStatus('YouTube API로 불러오지 못해 공개 Invidious 서버로 다시 시도 중…');
+    try {
+      result = await fetchPlaylistInvidious(listId);
+    } catch (error) {
+      const reason = hasSearchAccess(settings)
+        ? '재생목록을 불러오지 못했어요. 잠시 후 다시 시도하거나 설정의 API 키·프록시를 확인해 주세요.'
+        : '한 번에 불러오려면 설정에서 YouTube API 키 또는 검색 프록시 URL(workers/youtube-search-proxy.js)을 연결해 주세요. 공개 Invidious 서버도 지금은 응답하지 않아요.';
+      setStatus(reason, true);
+      els.playlistImportBtn.disabled = false;
+      playlistBusy = false;
+      return;
+    }
+  }
+  const folderName = String(result.title || '재생목록').trim().slice(0, 24) || '재생목록';
+  let folder = data.folders.find((f) => f.name.toLowerCase() === folderName.toLowerCase());
+  if (!folder) {
+    folder = { id: uid('folder'), name: folderName, createdAt: Date.now() };
+    data.folders.push(folder);
+  }
+  let added = 0;
+  let existed = 0;
+  let shorts = 0;
+  for (const item of result.items) {
+    if (item.duration > 0 && item.duration <= 180) {
+      shorts += 1;
+      continue;
+    }
+    if (getVideo(item.id)) {
+      existed += 1;
+      continue;
+    }
+    upsertLibraryItem(item, { status: 'todo', folder: folder.name, tags: ['재생목록'] });
+    added += 1;
+  }
+  persistNow();
+  renderLibrary();
+  renderSettings();
+  renderSettingsStats();
+  const parts = [`${added}개 영상을 보관함에 불러왔어요`];
+  if (shorts) parts.push(`쇼츠 ${shorts}개 제외`);
+  if (existed) parts.push(`이미 있던 영상 ${existed}개`);
+  setStatus(`${parts.join(' · ')} — '${folderName}' 폴더에 담았어요.`, false);
+  els.playlistImportBtn.disabled = false;
+  playlistBusy = false;
+  toast(`${added}개 영상을 보관함으로 가져왔어요.`, {
+    type: 'success',
+    duration: 3000,
+    actionLabel: '보관함',
+    onAction: () => switchTab('library'),
+  });
+  if (els.dlgPlaylist?.open) els.dlgPlaylist.close();
+  switchTab('library');
 }
 
 // ---------------------------------------------------------------------------
@@ -1925,10 +2924,12 @@ function saveSearchOptions() {
 
 function renderSearchView() {
   if (!els.viewSearch) return;
-  const hasKey = Boolean(data.settings.apiKey);
-  els.searchNoKey.hidden = hasKey;
-  els.searchReady.hidden = !hasKey;
-  if (!hasKey) return;
+  const hasAccess = hasSearchAccess(data.settings);
+  // The guide is informational; the search form is ALWAYS usable —
+  // without a key/proxy the app still tries public Invidious / Piped instances.
+  els.searchNoKey.hidden = hasAccess;
+  els.searchReady.hidden = false;
+  if (els.searchKeylessNote) els.searchKeylessNote.hidden = hasAccess;
 
   els.searchExcludeShorts.checked = data.settings.search.excludeShorts;
   els.searchLength.value = data.settings.search.length;
@@ -1939,6 +2940,7 @@ function renderSearchView() {
 
 function resultCardHtml(item) {
   const saved = Boolean(getVideo(item.id));
+  const subscribed = Boolean(item.channelId && (data.feed.channels || []).some((c) => c.channelId === item.channelId));
   return `<article class="result-card" data-video-id="${esc(item.id)}" tabindex="0" role="button" aria-label="${esc(
     item.title
   )} 열기">
@@ -1949,6 +2951,15 @@ function resultCardHtml(item) {
     <div class="result-body">
       <h3 class="result-title">${esc(item.title)}</h3>
       <p class="result-author">${esc(item.author || '채널 정보 없음')}</p>
+      ${
+        item.channelId
+          ? `<button type="button" class="result-sub ${subscribed ? 'is-saved' : ''}" data-action="subscribe-channel" data-channel-id="${esc(
+              item.channelId
+            )}" data-channel-title="${esc(item.author || '')}" aria-label="${esc(
+              item.author || '채널'
+            )} 구독">${subscribed ? '구독 중 ✓' : '+ 구독'}</button>`
+          : ''
+      }
     </div>
     <button type="button" class="icon-btn icon-btn-ghost result-save ${
       saved ? 'is-saved' : ''
@@ -1989,7 +3000,7 @@ function renderSearchResults() {
     els.searchError.hidden = false;
     els.searchErrorTitle.textContent = '검색하지 못했어요';
     els.searchErrorDesc.textContent = error.message || '잠시 후 다시 시도해 주세요.';
-    els.searchErrorRetry.hidden = !['network', 'timeout', 'http', 'rate', 'unknown', 'parse'].includes(
+    els.searchErrorRetry.hidden = !['network', 'timeout', 'http', 'rate', 'unknown', 'parse', 'fallback'].includes(
       error.code
     );
     els.searchErrorKey.hidden = ![
@@ -1999,6 +3010,10 @@ function renderSearchResults() {
       'referer',
       'forbidden',
       'quota',
+      'fallback',
+      'http',
+      'network',
+      'rate',
     ].includes(error.code);
     return;
   }
@@ -2014,8 +3029,13 @@ function renderSearchResults() {
   if (result.shortsExcluded > 0) parts.push(`쇼츠 ${result.shortsExcluded}개 제외`);
   if (result.unavailableExcluded > 0) parts.push(`재생 불가 ${result.unavailableExcluded}개 제외`);
   if (stale) parts.push('옵션이 바뀌었어요 · 다시 검색해 주세요');
+  const backendLabel = result.backendLabel
+    ? `${result.backendLabel} 사용 중`
+    : data.settings.apiKey
+    ? '내 API 키 사용 중'
+    : 'Worker 프록시 사용 중';
   els.searchMeta.hidden = false;
-  els.searchMeta.innerHTML = `<span class="search-meta-text">${esc(parts.join(' · '))}</span><span class="search-meta-key">내 API 키 사용 중</span>`;
+  els.searchMeta.innerHTML = `<span class="search-meta-text">${esc(parts.join(' · '))}</span><span class="search-meta-key">${esc(backendLabel)}</span>`;
 
   if (items.length === 0) {
     els.searchResults.innerHTML = '';
@@ -2032,11 +3052,6 @@ function renderSearchResults() {
 }
 
 async function runSearch() {
-  const apiKey = data.settings.apiKey;
-  if (!apiKey) {
-    renderSearchView();
-    return;
-  }
   const query = els.searchInput.value.trim();
   if (!query) {
     toast('검색어를 입력해 주세요.', { duration: 2000 });
@@ -2056,7 +3071,8 @@ async function runSearch() {
 
   try {
     const result = await searchYouTube({
-      apiKey,
+      apiKey: data.settings.apiKey,
+      proxyUrl: data.settings.searchProxyUrl,
       query,
       excludeShorts: data.settings.search.excludeShorts,
       length: data.settings.search.length,
@@ -2165,6 +3181,69 @@ function clearApiKey() {
   toast('API 키를 삭제했어요.', { duration: 2200 });
 }
 
+function saveSearchProxy(raw) {
+  const value = String(raw || '').trim();
+  if (!value) {
+    toast('프록시 URL을 입력해 주세요.', { type: 'warn', duration: 2200 });
+    return false;
+  }
+  const normalized = normalizeProxyUrl(value);
+  if (!normalized) {
+    toast('https:// 로 시작하는 Worker 주소를 입력해 주세요.', { type: 'warn', duration: 2600 });
+    return false;
+  }
+  data.settings.searchProxyUrl = normalized;
+  persistNow();
+  clearSearchCache();
+  searchState = { loading: false, error: null, result: null, query: '', stale: false };
+  renderSettings();
+  renderSearchView();
+  toast('프록시 URL을 저장했어요. 이제 API 키 없이도 검색할 수 있어요.', {
+    type: 'success',
+    duration: 2800,
+  });
+  return true;
+}
+
+function clearSearchProxy() {
+  data.settings.searchProxyUrl = '';
+  persistNow();
+  clearSearchCache();
+  searchState = { loading: false, error: null, result: null, query: '', stale: false };
+  renderSettings();
+  renderSearchView();
+  toast('프록시 URL을 삭제했어요.', { duration: 2200 });
+}
+
+async function testSearchProxy() {
+  const url = normalizeProxyUrl(els.settingsProxyUrl.value || data.settings.searchProxyUrl);
+  if (!url) {
+    toast('먼저 프록시 URL을 입력해 주세요.', { duration: 2200 });
+    return;
+  }
+  toast('프록시 연결을 확인하는 중…', { duration: 1600 });
+  try {
+    const res = await fetch(`${url}/health`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const info = await res.json();
+    if (info && info.ok) {
+      toast(
+        info.hasKey
+          ? '프록시 연결 성공 · Worker에 YT_API_KEY가 설정되어 있어요.'
+          : '프록시는 응답하지만 YT_API_KEY 시크릿이 없어요. Worker 설정을 확인해 주세요.',
+        { type: info.hasKey ? 'success' : 'warn', duration: 3600 }
+      );
+    } else {
+      throw new Error('unexpected response');
+    }
+  } catch (error) {
+    toast('프록시에 연결하지 못했어요. Worker 주소와 배포 상태를 확인해 주세요.', {
+      type: 'error',
+      duration: 3200,
+    });
+  }
+}
+
 function openApiDialog() {
   els.apiModalKey.value = data.settings.apiKey || '';
   els.apiModalKey.type = 'password';
@@ -2232,6 +3311,10 @@ function renderSettings() {
   updateChipButtons(els.settingSpeed, 'rate', data.settings.defaultRate);
   updateChipButtons(els.settingFocus, 'focus', data.settings.focusMin);
   updateChipButtons(els.settingBreak, 'break', data.settings.breakMin);
+  if (els.settingFocusCustom && document.activeElement !== els.settingFocusCustom) {
+    const value = String(data.settings.focusMin);
+    if (els.settingFocusCustom.value !== value) els.settingFocusCustom.value = value;
+  }
 
   els.settingLock.checked = data.settings.lockPlayer;
   els.settingResume.checked = data.settings.rememberPosition;
@@ -2248,6 +3331,16 @@ function renderSettings() {
   els.apiStatus.textContent = hasKey ? '연결됨' : '키 없음';
   els.apiStatus.classList.toggle('is-connected', hasKey);
   els.clearApiKey.hidden = !hasKey;
+
+  const proxy = normalizeProxyUrl(data.settings.searchProxyUrl);
+  if (els.settingsProxyUrl && document.activeElement !== els.settingsProxyUrl) {
+    els.settingsProxyUrl.value = data.settings.searchProxyUrl || '';
+  }
+  if (els.proxyStatus) {
+    els.proxyStatus.textContent = proxy ? '연결됨' : '없음';
+    els.proxyStatus.classList.toggle('is-connected', Boolean(proxy));
+  }
+  if (els.clearProxyUrl) els.clearProxyUrl.hidden = !proxy;
 
   els.appVersion.textContent = APP_VERSION;
   renderSettingsStats();
@@ -2376,6 +3469,7 @@ async function resetAllData() {
   els.searchInput.value = '';
   folderEditingId = null;
   clearSearchCache();
+  if (noiseEngine) noiseEngine.stop();
   applyTheme('dark', { persist: false });
   timer.reset();
   if (timer.mode !== 'pomodoro') timer.setMode('pomodoro');
@@ -2383,6 +3477,8 @@ async function resetAllData() {
   renderSettings();
   renderLibrary();
   renderRecent();
+  renderRewards();
+  renderFeed();
   renderSearchView();
   renderSearchResults();
   renderTimer(timer.getSnapshot());
@@ -2511,8 +3607,10 @@ function wireEvents() {
     window.scrollTo(0, 0);
   });
   els.themeToggle.addEventListener('click', () => {
-    const next = data.settings.theme === 'dark' ? 'light' : 'dark';
+    const idx = THEME_ORDER.indexOf(data.settings.theme);
+    const next = THEME_ORDER[(idx + 1) % THEME_ORDER.length];
     applyTheme(next);
+    toast(`테마: ${THEME_LABEL[next]}`, { duration: 1400 });
   });
   els.installBtn.addEventListener('click', triggerInstall);
   els.installBtnSettings.addEventListener('click', triggerInstall);
@@ -2575,16 +3673,9 @@ function wireEvents() {
   els.skipFwd.addEventListener('click', () => {
     if (playerReady) player.seekBy(10);
   });
-  els.playerScrim.addEventListener('click', () => {
-    if (!playerReady || playerHasError) return;
-    player.togglePlay();
-    showLockChip(
-      data.settings.lockPlayer
-        ? '집중 잠금 — 유튜브 앱으로 나가지 않아요'
-        : '직접 조작 모드 — 유튜브로 이동할 수 있어요',
-      1500
-    );
-  });
+  els.playerScrim.addEventListener('click', handlePlayerTap);
+  if (els.playerGuardTop) els.playerGuardTop.addEventListener('click', handlePlayerTap);
+  if (els.playerGuardBottom) els.playerGuardBottom.addEventListener('click', handlePlayerTap);
   els.playerScrim.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
@@ -2669,6 +3760,10 @@ function wireEvents() {
     video.status = 'done';
     video.updatedAt = Date.now();
     persistNow();
+    if (!endedRewarded) {
+      endedRewarded = true;
+      onVideoCompleted();
+    }
     renderPlayerMeta();
     renderLibrary();
     renderRecent();
@@ -2691,6 +3786,18 @@ function wireEvents() {
     const chip = event.target.closest('.preset-chip[data-focus]');
     if (chip) setFocusMin(Number(chip.dataset.focus));
   });
+  if (els.timerCustomForm) {
+    els.timerCustomForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      applyCustomFocus(els.timerCustomInput);
+    });
+  }
+  if (els.settingFocusCustomForm) {
+    els.settingFocusCustomForm.addEventListener('submit', (event) => {
+      event.preventDefault();
+      applyCustomFocus(els.settingFocusCustom);
+    });
+  }
 
   // Notes
   els.noteForm.addEventListener('submit', (event) => {
@@ -2796,6 +3903,12 @@ function wireEvents() {
       addSearchResultToLibrary(saveButton.dataset.videoId);
       return;
     }
+    const subButton = event.target.closest('[data-action="subscribe-channel"]');
+    if (subButton) {
+      event.stopPropagation();
+      subscribeFromSearch(subButton.dataset.channelId, subButton.dataset.channelTitle);
+      return;
+    }
     const card = event.target.closest('.result-card');
     if (card) openVideo(card.dataset.videoId);
   });
@@ -2830,6 +3943,141 @@ function wireEvents() {
     const button = event.target.closest('.chip-btn[data-focus]');
     if (button) setFocusMin(Number(button.dataset.focus));
   });
+  if (els.saveProxyUrl) {
+    els.saveProxyUrl.addEventListener('click', () => saveSearchProxy(els.settingsProxyUrl.value));
+  }
+  if (els.clearProxyUrl) els.clearProxyUrl.addEventListener('click', clearSearchProxy);
+  if (els.testProxyBtn) els.testProxyBtn.addEventListener('click', testSearchProxy);
+  if (els.settingsProxyUrl) {
+    els.settingsProxyUrl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        saveSearchProxy(els.settingsProxyUrl.value);
+      }
+    });
+  }
+
+  // Timer +5m / +10m / -5m
+  $$('[data-adjust]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const delta = Number(button.dataset.adjust);
+      if (!timer.extend(delta)) {
+        toast(delta < 0 ? '남은 시간이 5분 미만이라 더 줄일 수 없어요.' : '지금은 시간을 조절할 수 없어요.', {
+          type: 'warn',
+          duration: 2000,
+        });
+        return;
+      }
+      const snap = timer.getSnapshot();
+      toast(`${delta > 0 ? '+' : ''}${delta}분 → ${formatTime(Math.ceil(snap.timeMs / 1000))} (세션 ${Math.round(snap.totalMs / 60000)}분)`, {
+        duration: 1800,
+      });
+    });
+  });
+
+  // Rewards & white noise
+  if (els.rewardsBtn) els.rewardsBtn.addEventListener('click', openRewardsDialog);
+  if (els.rwOpenBtn) els.rwOpenBtn.addEventListener('click', openRewardsDialog);
+  if (els.rwNoiseQuick) {
+    els.rwNoiseQuick.addEventListener('click', () => {
+      const engine = getNoiseEngine();
+      if (engine.current) {
+        engine.stop();
+        renderRewards();
+      } else {
+        toggleNoise('rain');
+      }
+    });
+  }
+  if (els.dlgRwNoises) {
+    els.dlgRwNoises.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-noise-toggle]');
+      if (button) toggleNoise(button.dataset.noiseToggle);
+    });
+  }
+  if (els.dlgRwTitles) {
+    els.dlgRwTitles.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-title-id]');
+      if (!button || button.disabled) return;
+      data.rewards.activeTitle = button.dataset.titleId;
+      persistNow();
+      renderRewards();
+      toast(`칭호를 '${titleName(data.rewards.activeTitle)}'(으)로 설정했어요.`, { duration: 2000 });
+    });
+  }
+  if (els.noiseVolume) {
+    els.noiseVolume.addEventListener('input', () => {
+      const engine = getNoiseEngine();
+      engine.setVolume(Number(els.noiseVolume.value) / 100);
+    });
+  }
+  if (els.noiseStop) {
+    els.noiseStop.addEventListener('click', () => {
+      stopNoise();
+    });
+  }
+
+  // Notes export (PNG card / markdown)
+  if (els.notesCardBtn) els.notesCardBtn.addEventListener('click', exportNotesCard);
+  if (els.notesMdBtn) els.notesMdBtn.addEventListener('click', exportNotesMarkdown);
+
+  // Feed (channel RSS)
+  if (els.feedForm) {
+    els.feedForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const ok = await addChannelFromInput(els.feedInput.value);
+      if (ok) els.feedInput.value = '';
+    });
+  }
+  if (els.feedRefreshAll) els.feedRefreshAll.addEventListener('click', refreshAllFeeds);
+  if (els.feedChannels) {
+    els.feedChannels.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-feed-action]');
+      if (!button) return;
+      const action = button.dataset.feedAction;
+      if (action === 'watch') {
+        openFeedVideo(button.dataset.videoId, { play: true });
+      } else if (action === 'save') {
+        openFeedVideo(button.dataset.videoId, { play: false });
+      } else if (action === 'refresh') {
+        const channelId = button.dataset.channelId;
+        setFeedStatus('채널의 새 영상을 확인하는 중…');
+        try {
+          await refreshFeedChannel(channelId);
+          renderFeed();
+          setFeedStatus('새 영상으로 업데이트했어요.', 'success');
+        } catch (error) {
+          setFeedStatus(error?.message || '채널을 새로고침하지 못했어요.', 'error');
+        }
+      } else if (action === 'remove') {
+        const channelId = button.dataset.channelId;
+        const channel = data.feed.channels.find((c) => c.channelId === channelId);
+        const ok = await confirmDialog({
+          title: '구독 채널을 삭제할까요?',
+          message: `'${channel?.title || channelId}' 채널을 피드에서 뺍니다. 보관함에 저장한 영상은 그대로 남아요.`,
+          confirmLabel: '삭제',
+          danger: true,
+        });
+        if (!ok) return;
+        data.feed.channels = data.feed.channels.filter((c) => c.channelId !== channelId);
+        persistNow();
+        renderFeed();
+        setFeedStatus('구독 채널을 삭제했어요.', '');
+      }
+    });
+  }
+
+  // Playlist bulk import
+  if (els.playlistBtn) els.playlistBtn.addEventListener('click', openPlaylistDialog);
+  if (els.playlistImportBtn) els.playlistImportBtn.addEventListener('click', importPlaylist);
+  if (els.playlistUrl) {
+    els.playlistUrl.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        importPlaylist();
+      }
+    });
+  }
   els.settingBreak.addEventListener('click', (event) => {
     const button = event.target.closest('.chip-btn[data-break]');
     if (!button) return;
@@ -3024,6 +4272,9 @@ function cacheElements() {
     ytPlayer: 'yt-player',
     playerPoster: 'player-poster',
     playerScrim: 'player-scrim',
+    playerGuardTop: 'player-guard-top',
+    playerGuardBottom: 'player-guard-bottom',
+    rewardsBtn: 'rewards-btn',
     playerBuffering: 'player-buffering',
     playerBigplay: 'player-bigplay',
     playerLockChip: 'player-lock-chip',
@@ -3056,14 +4307,61 @@ function cacheElements() {
     lockToggle: 'lock-toggle',
     timerCard: 'timer-card',
     timerModeSeg: 'timer-mode-seg',
-    timerRingFg: 'timer-ring-fg',
+    timerDial: 'timer-dial',
+    timerLegendLive: 'timer-legend-live',
+    timerLegendRest: 'timer-legend-rest',
     timerPhase: 'timer-phase',
     timerTime: 'timer-time',
     timerPresets: 'timer-presets',
+    timerCustomForm: 'timer-custom-form',
+    timerCustomInput: 'timer-custom-min',
+    timerAdjust: 'timer-adjust',
+    timerMinus5: 'timer-minus5',
+    timerPlus5: 'timer-plus5',
+    timerPlus10: 'timer-plus10',
+    timerAdjustHint: 'timer-adjust-hint',
     timerStart: 'timer-start',
     timerReset: 'timer-reset',
     timerSkip: 'timer-skip',
     timerHint: 'timer-hint',
+    notesCardBtn: 'notes-card-btn',
+    notesMdBtn: 'notes-md-btn',
+    rwSaved: 'rw-saved',
+    rwStreak: 'rw-streak',
+    rwPoints: 'rw-points',
+    rwTitle: 'rw-title',
+    rwNext: 'rw-next',
+    rwOpenBtn: 'rw-open-btn',
+    rwNoiseQuick: 'rw-noise-quick',
+    viewFeed: 'view-feed',
+    feedForm: 'feed-form',
+    feedInput: 'feed-input',
+    feedAddBtn: 'feed-add-btn',
+    feedRefreshAll: 'feed-refresh-all',
+    feedStatus: 'feed-status',
+    feedEmpty: 'feed-empty',
+    feedChannels: 'feed-channels',
+    playlistBtn: 'playlist-btn',
+    dlgPlaylist: 'dlg-playlist',
+    playlistUrl: 'playlist-url',
+    playlistImportBtn: 'playlist-import-btn',
+    playlistStatus: 'playlist-status',
+    dlgRewards: 'dlg-rewards',
+    dlgRwSaved: 'dlg-rw-saved',
+    dlgRwStreak: 'dlg-rw-streak',
+    dlgRwBest: 'dlg-rw-best',
+    dlgRwPoints: 'dlg-rw-points',
+    dlgRwWeek: 'dlg-rw-week',
+    dlgRwCompletions: 'dlg-rw-completions',
+    dlgRwPomo: 'dlg-rw-pomo',
+    dlgRwWeekbars: 'dlg-rw-weekbars',
+    dlgRwActiveTitle: 'dlg-rw-active-title',
+    dlgRwTitles: 'dlg-rw-titles',
+    dlgRwNoises: 'dlg-rw-noises',
+    dlgRwBadgeCount: 'dlg-rw-badge-count',
+    dlgRwBadges: 'dlg-rw-badges',
+    noiseVolume: 'noise-volume',
+    noiseStop: 'noise-stop',
     noteForm: 'note-form',
     noteInput: 'note-input',
     noteAddBtn: 'note-add-btn',
@@ -3088,6 +4386,7 @@ function cacheElements() {
 
     viewSearch: 'view-search',
     searchNoKey: 'search-no-key',
+    searchKeylessNote: 'search-keyless-note',
     searchOpenApi: 'search-open-api',
     searchReady: 'search-ready',
     searchForm: 'search-form',
@@ -3113,6 +4412,8 @@ function cacheElements() {
     settingLock: 'setting-lock',
     settingResume: 'setting-resume',
     settingFocus: 'setting-focus',
+    settingFocusCustomForm: 'setting-focus-custom-form',
+    settingFocusCustom: 'setting-focus-custom',
     settingBreak: 'setting-break',
     settingSound: 'setting-sound',
     notifyStatus: 'notify-status',
@@ -3122,6 +4423,11 @@ function cacheElements() {
     toggleSettingsKey: 'toggle-settings-key',
     saveApiKey: 'save-api-key',
     clearApiKey: 'clear-api-key',
+    settingsProxyUrl: 'settings-proxy-url',
+    proxyStatus: 'proxy-status',
+    saveProxyUrl: 'save-proxy-url',
+    clearProxyUrl: 'clear-proxy-url',
+    testProxyBtn: 'test-proxy-btn',
     statsVideos: 'stat-videos',
     statNotes: 'stat-notes',
     statFolders: 'stat-folders',
@@ -3204,8 +4510,11 @@ function init() {
 
   els.appVersion.textContent = APP_VERSION;
   updateOnlineStatus(false);
+  evaluateRewards(data.rewards);
   renderRecent();
   renderLibrary();
+  renderRewards();
+  renderFeed();
   renderSettings();
   renderSearchView();
   renderSearchResults();

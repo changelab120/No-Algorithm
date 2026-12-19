@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.0.0';
+export const APP_VERSION = '1.2.0';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -13,10 +13,11 @@ export const STATUS_LABEL = {
   done: '완료',
 };
 export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
-export const FOCUS_OPTIONS = [15, 25, 50];
+export const FOCUS_OPTIONS = [5, 10, 15, 25, 35, 45, 60, 90];
 export const BREAK_OPTIONS = [5, 10];
 export const LENGTH_OPTIONS = ['any', 'short', 'medium', 'long'];
 export const ORDER_OPTIONS = ['relevance', 'viewCount', 'date'];
+export const THEMES = ['dark', 'light', 'sketch'];
 
 export function defaultSettings() {
   return {
@@ -28,6 +29,7 @@ export function defaultSettings() {
     breakMin: 5,
     soundEnabled: true,
     apiKey: '',
+    searchProxyUrl: '',
     search: {
       excludeShorts: true,
       length: 'any',
@@ -36,12 +38,37 @@ export function defaultSettings() {
   };
 }
 
+export function defaultRewards() {
+  return {
+    points: 0,
+    lifetimePoints: 0,
+    savedSec: 0,
+    watchSec: 0,
+    streak: 0,
+    bestStreak: 0,
+    lastActiveDate: '',
+    pomodoros: 0,
+    completions: 0,
+    notesAdded: 0,
+    badges: [],
+    titles: [],
+    activeTitle: '',
+    daily: {},
+  };
+}
+
+export function defaultFeed() {
+  return { channels: [] };
+}
+
 export function createDefaultState() {
   return {
     version: 1,
     settings: defaultSettings(),
     videos: [],
     folders: [],
+    rewards: defaultRewards(),
+    feed: defaultFeed(),
     lastVideoId: null,
     updatedAt: Date.now(),
   };
@@ -56,12 +83,17 @@ function asNumber(value, fallback = 0) {
   return Number.isFinite(n) ? n : fallback;
 }
 
+function sanitizeProxyUrl(raw) {
+  const value = asString(raw, 300).trim().replace(/\/+$/, '');
+  return /^https?:\/\//i.test(value) ? value : '';
+}
+
 export function sanitizeSettings(raw) {
   const defaults = defaultSettings();
   if (!raw || typeof raw !== 'object') return defaults;
   const search = raw.search && typeof raw.search === 'object' ? raw.search : {};
   return {
-    theme: raw.theme === 'light' ? 'light' : 'dark',
+    theme: THEMES.includes(raw.theme) ? raw.theme : 'dark',
     defaultRate: PLAYBACK_RATES.includes(Number(raw.defaultRate))
       ? Number(raw.defaultRate)
       : defaults.defaultRate,
@@ -71,6 +103,7 @@ export function sanitizeSettings(raw) {
     breakMin: clamp(Math.round(asNumber(raw.breakMin, defaults.breakMin)), 1, 60),
     soundEnabled: raw.soundEnabled !== false,
     apiKey: asString(raw.apiKey, 200).trim(),
+    searchProxyUrl: sanitizeProxyUrl(raw.searchProxyUrl),
     search: {
       excludeShorts: search.excludeShorts !== false,
       length: LENGTH_OPTIONS.includes(search.length) ? search.length : 'any',
@@ -161,6 +194,94 @@ function sanitizeFolder(raw) {
   };
 }
 
+function toNonNegInt(value, max = Number.MAX_SAFE_INTEGER) {
+  return clamp(Math.round(asNumber(value, 0)), 0, max);
+}
+
+export function sanitizeRewards(raw) {
+  const base = defaultRewards();
+  if (!raw || typeof raw !== 'object') return base;
+  const badges = [];
+  const seen = new Set();
+  for (const item of Array.isArray(raw.badges) ? raw.badges : []) {
+    const id = typeof item === 'string' ? item : asString(item?.id, 60);
+    if (!id || seen.has(id)) continue;
+    seen.add(id);
+    badges.push({ id, earnedAt: asNumber(item?.earnedAt, Date.now()) });
+  }
+  const titles = [...new Set((Array.isArray(raw.titles) ? raw.titles : []).map((t) => asString(t, 60)).filter(Boolean))];
+  const daily = {};
+  const sourceDaily = raw.daily && typeof raw.daily === 'object' ? raw.daily : {};
+  const keys = Object.keys(sourceDaily).filter((k) => /^\d{4}-\d{2}-\d{2}$/.test(k)).sort().slice(-90);
+  for (const key of keys) {
+    const d = sourceDaily[key] && typeof sourceDaily[key] === 'object' ? sourceDaily[key] : {};
+    daily[key] = {
+      points: toNonNegInt(d.points, 1e7),
+      savedSec: toNonNegInt(d.savedSec, 1e9),
+      pomodoros: toNonNegInt(d.pomodoros, 1e6),
+      completions: toNonNegInt(d.completions, 1e6),
+      notes: toNonNegInt(d.notes, 1e6),
+      watchSec: toNonNegInt(d.watchSec, 1e9),
+    };
+  }
+  const activeTitle = asString(raw.activeTitle, 60);
+  return {
+    points: toNonNegInt(raw.points, 1e7),
+    lifetimePoints: Math.max(toNonNegInt(raw.lifetimePoints, 1e7), toNonNegInt(raw.points, 1e7)),
+    savedSec: toNonNegInt(raw.savedSec, 1e9),
+    watchSec: toNonNegInt(raw.watchSec, 1e9),
+    streak: toNonNegInt(raw.streak, 100000),
+    bestStreak: Math.max(toNonNegInt(raw.bestStreak, 100000), toNonNegInt(raw.streak, 100000)),
+    lastActiveDate: /^\d{4}-\d{2}-\d{2}$/.test(raw.lastActiveDate) ? raw.lastActiveDate : '',
+    pomodoros: toNonNegInt(raw.pomodoros, 1e6),
+    completions: toNonNegInt(raw.completions, 1e6),
+    notesAdded: toNonNegInt(raw.notesAdded, 1e6),
+    badges,
+    titles,
+    activeTitle: titles.includes(activeTitle) ? activeTitle : '',
+    daily,
+  };
+}
+
+export function sanitizeFeed(raw) {
+  const channels = [];
+  const seen = new Set();
+  for (const item of Array.isArray(raw?.channels) ? raw.channels : []) {
+    if (!item || typeof item !== 'object') continue;
+    const channelId = asString(item.channelId, 40).trim();
+    if (!/^UC[\w-]{20,}$/.test(channelId) || seen.has(channelId)) continue;
+    seen.add(channelId);
+    const videos = [];
+    const seenVideos = new Set();
+    for (const v of Array.isArray(item.videos) ? item.videos : []) {
+      if (!v || typeof v !== 'object') continue;
+      const id = asString(v.id, 20).trim();
+      if (!isValidVideoId(id) || seenVideos.has(id)) continue;
+      seenVideos.add(id);
+      videos.push({
+        id,
+        title: asString(v.title, 300).trim(),
+        author: asString(v.author, 120).trim(),
+        thumbnail: asString(v.thumbnail, 500).trim(),
+        publishedAt: asString(v.publishedAt, 40).trim(),
+      });
+    }
+    channels.push({
+      id: asString(item.id, 60) || uid('channel'),
+      channelId,
+      input: asString(item.input, 300).trim(),
+      title: asString(item.title, 200).trim(),
+      handle: asString(item.handle, 80).trim(),
+      thumbnail: asString(item.thumbnail, 500).trim(),
+      addedAt: asNumber(item.addedAt, Date.now()),
+      lastFetchedAt: asNumber(item.lastFetchedAt, 0),
+      videos: videos.slice(0, 30),
+    });
+    if (channels.length >= 30) break;
+  }
+  return { channels };
+}
+
 export function normalizeState(raw) {
   const base = createDefaultState();
   if (!raw || typeof raw !== 'object') return base;
@@ -220,6 +341,8 @@ export function normalizeState(raw) {
     settings,
     videos: [...videoMap.values()],
     folders,
+    rewards: sanitizeRewards(raw.rewards),
+    feed: sanitizeFeed(raw.feed),
     lastVideoId,
     updatedAt: asNumber(raw.updatedAt, Date.now()),
   };
@@ -260,6 +383,8 @@ export function buildExport(state) {
       settings: { ...state.settings, apiKey: '' },
       videos: state.videos,
       folders: state.folders,
+      rewards: state.rewards,
+      feed: state.feed,
     },
   };
   return JSON.stringify(payload, null, 2);
@@ -336,6 +461,11 @@ export function applyImport(current, imported, mode = 'merge') {
     if (!existing.thumbnail && incoming.thumbnail) existing.thumbnail = incoming.thumbnail;
     if (!existing.tags.length && incoming.tags.length) existing.tags = incoming.tags;
     existing.updatedAt = Math.max(existing.updatedAt || 0, incoming.updatedAt || 0);
+  }
+
+  const currentFeedIds = new Set(merged.feed.channels.map((c) => c.channelId));
+  for (const channel of imported.feed?.channels || []) {
+    if (!currentFeedIds.has(channel.channelId)) merged.feed.channels.push(channel);
   }
 
   merged.settings.apiKey = currentKey;

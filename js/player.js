@@ -68,13 +68,14 @@ const STATE_NAMES = {
 };
 
 export class FocusPlayer {
-  constructor({ mountEl, onReady, onStateChange, onError, onTime, onRateChange } = {}) {
+  constructor({ mountEl, onReady, onStateChange, onError, onTime, onRateChange, onAutoplayBlocked } = {}) {
     this.mountEl = mountEl;
     this.onReady = onReady || (() => {});
     this.onStateChange = onStateChange || (() => {});
     this.onError = onError || (() => {});
     this.onTime = onTime || (() => {});
     this.onRateChange = onRateChange || (() => {});
+    this.onAutoplayBlocked = onAutoplayBlocked || (() => {});
 
     this.player = null;
     this.videoId = null;
@@ -82,6 +83,7 @@ export class FocusPlayer {
     this.ready = false;
     this.state = 'unstarted';
     this.lastError = null;
+    this.autoplayBlocked = false;
     this.rate = 1;
     this._ticker = null;
     this._loadId = 0;
@@ -94,6 +96,7 @@ export class FocusPlayer {
     this.ready = false;
     this.state = 'unstarted';
     this.lastError = null;
+    this.autoplayBlocked = false;
     this.options = {
       startTime: Math.max(0, Math.floor(Number(options.startTime) || 0)),
       autoplay: options.autoplay !== false,
@@ -142,6 +145,7 @@ export class FocusPlayer {
           onReady: (event) => this._handleReady(event, loadId),
           onStateChange: (event) => this._handleStateChange(event, loadId),
           onError: (event) => this._handleError(event, loadId),
+          onAutoplayBlocked: (event) => this._handleAutoplayBlocked(event, loadId),
           onPlaybackRateChange: (event) => {
             if (loadId !== this._loadId) return;
             this.rate = Number(event.data) || 1;
@@ -185,9 +189,21 @@ export class FocusPlayer {
       }
     }
 
-    if (this._pendingSeek != null) {
+    // Seeking a cued (never started) YouTube player makes it start playing,
+    // so only nudge the position when this load is meant to autoplay. When
+    // autoplay is off (e.g. the lock was toggled while paused) re-cue the
+    // video at the saved spot instead, which keeps it paused.
+    if (this.options.autoplay) {
+      if (this._pendingSeek != null) {
+        try {
+          player.seekTo(this._pendingSeek, true);
+        } catch (error) {
+          /* ignore */
+        }
+      }
+    } else if (this.options.startTime > 0 && typeof player.cueVideoById === 'function') {
       try {
-        player.seekTo(this._pendingSeek, true);
+        player.cueVideoById({ videoId: this.videoId, startSeconds: this.options.startTime });
       } catch (error) {
         /* ignore */
       }
@@ -214,6 +230,7 @@ export class FocusPlayer {
     const code = Number(event.data);
     const state = STATE_NAMES[code] || 'unstarted';
     this.state = state;
+    if (state === 'playing') this.autoplayBlocked = false;
 
     if (state === 'playing') {
       this._startTicker();
@@ -232,6 +249,14 @@ export class FocusPlayer {
     this.lastError = code;
     this._stopTicker();
     this.onError(code);
+  }
+
+  _handleAutoplayBlocked(event, loadId) {
+    if (loadId !== this._loadId) return;
+    // The browser refused autoplay / scripted playVideo() (typical on mobile).
+    // Only a tap that reaches the YouTube iframe itself can start playback now.
+    this.autoplayBlocked = true;
+    this.onAutoplayBlocked();
   }
 
   _startTicker() {
