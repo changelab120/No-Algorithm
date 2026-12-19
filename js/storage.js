@@ -1,0 +1,343 @@
+// No Distraction — localStorage state, sanitization, backup export/import
+
+import { isValidVideoId } from './parser.js';
+import { clamp, uid } from './util.js';
+
+export const STORAGE_KEY = 'no-distraction:v1';
+export const APP_VERSION = '1.0.0';
+
+export const STATUSES = ['todo', 'learning', 'done'];
+export const STATUS_LABEL = {
+  todo: '나중에 볼',
+  learning: '학습 중',
+  done: '완료',
+};
+export const PLAYBACK_RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
+export const FOCUS_OPTIONS = [15, 25, 50];
+export const BREAK_OPTIONS = [5, 10];
+export const LENGTH_OPTIONS = ['any', 'short', 'medium', 'long'];
+export const ORDER_OPTIONS = ['relevance', 'viewCount', 'date'];
+
+export function defaultSettings() {
+  return {
+    theme: 'dark',
+    defaultRate: 1,
+    lockPlayer: true,
+    rememberPosition: true,
+    focusMin: 25,
+    breakMin: 5,
+    soundEnabled: true,
+    apiKey: '',
+    search: {
+      excludeShorts: true,
+      length: 'any',
+      order: 'relevance',
+    },
+  };
+}
+
+export function createDefaultState() {
+  return {
+    version: 1,
+    settings: defaultSettings(),
+    videos: [],
+    folders: [],
+    lastVideoId: null,
+    updatedAt: Date.now(),
+  };
+}
+
+function asString(value, max = 500) {
+  return typeof value === 'string' ? value.slice(0, max) : '';
+}
+
+function asNumber(value, fallback = 0) {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+export function sanitizeSettings(raw) {
+  const defaults = defaultSettings();
+  if (!raw || typeof raw !== 'object') return defaults;
+  const search = raw.search && typeof raw.search === 'object' ? raw.search : {};
+  return {
+    theme: raw.theme === 'light' ? 'light' : 'dark',
+    defaultRate: PLAYBACK_RATES.includes(Number(raw.defaultRate))
+      ? Number(raw.defaultRate)
+      : defaults.defaultRate,
+    lockPlayer: raw.lockPlayer !== false,
+    rememberPosition: raw.rememberPosition !== false,
+    focusMin: clamp(Math.round(asNumber(raw.focusMin, defaults.focusMin)), 1, 180),
+    breakMin: clamp(Math.round(asNumber(raw.breakMin, defaults.breakMin)), 1, 60),
+    soundEnabled: raw.soundEnabled !== false,
+    apiKey: asString(raw.apiKey, 200).trim(),
+    search: {
+      excludeShorts: search.excludeShorts !== false,
+      length: LENGTH_OPTIONS.includes(search.length) ? search.length : 'any',
+      order: ORDER_OPTIONS.includes(search.order) ? search.order : 'relevance',
+    },
+  };
+}
+
+export function normalizeTags(input) {
+  let list = [];
+  if (Array.isArray(input)) list = input;
+  else if (typeof input === 'string') list = input.split(',');
+  const seen = new Set();
+  const out = [];
+  for (const item of list) {
+    let tag = asString(String(item ?? ''), 40)
+      .trim()
+      .replace(/^#+/, '')
+      .trim()
+      .replace(/\s+/g, ' ');
+    if (!tag) continue;
+    tag = tag.slice(0, 24);
+    const key = tag.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(tag);
+    if (out.length >= 10) break;
+  }
+  return out;
+}
+
+export function sanitizeVideo(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const id = asString(raw.id, 20).trim();
+  if (!isValidVideoId(id)) return null;
+
+  const now = Date.now();
+  const notes = [];
+  const seenNotes = new Set();
+  if (Array.isArray(raw.notes)) {
+    for (const note of raw.notes) {
+      if (!note || typeof note !== 'object') continue;
+      const text = asString(note.text, 2000).trim();
+      if (!text) continue;
+      let noteId = asString(note.id, 40) || uid('note');
+      if (seenNotes.has(noteId)) noteId = uid('note');
+      seenNotes.add(noteId);
+      notes.push({
+        id: noteId,
+        time: Math.max(0, Math.floor(asNumber(note.time, 0))),
+        text,
+        createdAt: asNumber(note.createdAt, now),
+        updatedAt: asNumber(note.updatedAt, asNumber(note.createdAt, now)),
+      });
+    }
+  }
+  notes.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+
+  return {
+    id,
+    title: asString(raw.title, 300).trim(),
+    author: asString(raw.author, 120).trim(),
+    thumbnail: asString(raw.thumbnail, 500).trim(),
+    status: STATUSES.includes(raw.status) ? raw.status : 'learning',
+    folder: asString(raw.folder, 24).trim() || null,
+    tags: normalizeTags(raw.tags),
+    notes,
+    addedAt: asNumber(raw.addedAt, now),
+    updatedAt: asNumber(raw.updatedAt, now),
+    lastWatchedAt: Math.max(0, asNumber(raw.lastWatchedAt, 0)),
+    lastPosition: Math.max(0, Math.floor(asNumber(raw.lastPosition, 0))),
+    duration: Math.max(0, Math.round(asNumber(raw.duration, 0))),
+    embedBlocked: raw.embedBlocked === true,
+    metaLoaded: raw.metaLoaded === true,
+  };
+}
+
+function sanitizeFolder(raw) {
+  let source = raw;
+  if (typeof source === 'string') source = { name: source };
+  if (!source || typeof source !== 'object') return null;
+  const name = asString(source.name, 24).replace(/\s+/g, ' ').trim();
+  if (!name) return null;
+  return {
+    id: asString(source.id, 40) || uid('folder'),
+    name,
+    createdAt: asNumber(source.createdAt, Date.now()),
+  };
+}
+
+export function normalizeState(raw) {
+  const base = createDefaultState();
+  if (!raw || typeof raw !== 'object') return base;
+
+  const settings = sanitizeSettings(raw.settings);
+
+  const folders = [];
+  const folderKeys = new Set();
+  for (const item of Array.isArray(raw.folders) ? raw.folders : []) {
+    const folder = sanitizeFolder(item);
+    if (!folder) continue;
+    const key = folder.name.toLowerCase();
+    if (folderKeys.has(key)) continue;
+    folderKeys.add(key);
+    folders.push(folder);
+  }
+
+  const videoMap = new Map();
+  for (const item of Array.isArray(raw.videos) ? raw.videos : []) {
+    const video = sanitizeVideo(item);
+    if (!video) continue;
+
+    if (video.folder) {
+      const existing = folders.find((f) => f.name.toLowerCase() === video.folder.toLowerCase());
+      if (existing) {
+        video.folder = existing.name;
+      } else {
+        const created = { id: uid('folder'), name: video.folder.slice(0, 24), createdAt: Date.now() };
+        folders.push(created);
+        folderKeys.add(created.name.toLowerCase());
+        video.folder = created.name;
+      }
+    }
+
+    const previous = videoMap.get(video.id);
+    if (!previous) {
+      videoMap.set(video.id, video);
+      continue;
+    }
+    const newer = (video.updatedAt || 0) >= (previous.updatedAt || 0) ? video : previous;
+    const noteIds = new Set(newer.notes.map((n) => n.id));
+    for (const note of [...previous.notes, ...video.notes]) {
+      if (!noteIds.has(note.id)) {
+        newer.notes.push(note);
+        noteIds.add(note.id);
+      }
+    }
+    newer.notes.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+    videoMap.set(video.id, newer);
+  }
+
+  const lastVideoId =
+    typeof raw.lastVideoId === 'string' && videoMap.has(raw.lastVideoId) ? raw.lastVideoId : null;
+
+  return {
+    version: 1,
+    settings,
+    videos: [...videoMap.values()],
+    folders,
+    lastVideoId,
+    updatedAt: asNumber(raw.updatedAt, Date.now()),
+  };
+}
+
+export function loadState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createDefaultState();
+    return normalizeState(JSON.parse(raw));
+  } catch (error) {
+    return createDefaultState();
+  }
+}
+
+export function saveState(state) {
+  try {
+    state.updatedAt = Date.now();
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    return { ok: true };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+export function countStats(state) {
+  const notes = state.videos.reduce((sum, v) => sum + (v.notes?.length || 0), 0);
+  return { videos: state.videos.length, notes, folders: state.folders.length };
+}
+
+export function buildExport(state) {
+  const payload = {
+    app: 'no-distraction',
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    data: {
+      version: 1,
+      settings: { ...state.settings, apiKey: '' },
+      videos: state.videos,
+      folders: state.folders,
+    },
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function parseImport(text) {
+  if (typeof text !== 'string' || !text.trim()) {
+    throw new Error('파일이 비어 있어요.');
+  }
+  if (text.length > 5 * 1024 * 1024) {
+    throw new Error('파일이 너무 커요. 5MB 이하의 백업 파일만 가져올 수 있어요.');
+  }
+  let raw;
+  try {
+    raw = JSON.parse(text);
+  } catch (error) {
+    throw new Error('JSON 파일을 읽을 수 없어요. No Distraction에서 내보낸 백업 파일인지 확인해 주세요.');
+  }
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('백업 파일 형식이 올바르지 않아요.');
+  }
+  const source = raw.app === 'no-distraction' && raw.data ? raw.data : raw;
+  if (!source || !Array.isArray(source.videos)) {
+    throw new Error('No Distraction 백업 파일이 아니에요. (영상 목록이 없어요)');
+  }
+  const imported = normalizeState(source);
+  imported.settings.apiKey = ''; // never import API keys from a backup file
+  return { imported, stats: countStats(imported) };
+}
+
+export function applyImport(current, imported, mode = 'merge') {
+  const currentKey = current.settings.apiKey;
+
+  if (mode === 'replace') {
+    const next = normalizeState(imported);
+    next.settings.apiKey = currentKey;
+    next.lastVideoId = null;
+    return next;
+  }
+
+  const merged = normalizeState(current);
+  merged.updatedAt = Date.now();
+
+  for (const folder of imported.folders) {
+    if (!merged.folders.some((f) => f.name.toLowerCase() === folder.name.toLowerCase())) {
+      merged.folders.push(folder);
+    }
+  }
+
+  const byId = new Map(merged.videos.map((v) => [v.id, v]));
+  for (const incoming of imported.videos) {
+    const existing = byId.get(incoming.id);
+    if (!existing) {
+      if (
+        incoming.folder &&
+        !merged.folders.some((f) => f.name.toLowerCase() === incoming.folder.toLowerCase())
+      ) {
+        merged.folders.push({ id: uid('folder'), name: incoming.folder, createdAt: Date.now() });
+      }
+      merged.videos.push(incoming);
+      byId.set(incoming.id, incoming);
+      continue;
+    }
+    const noteIds = new Set(existing.notes.map((n) => n.id));
+    for (const note of incoming.notes) {
+      if (!noteIds.has(note.id)) {
+        existing.notes.push(note);
+        noteIds.add(note.id);
+      }
+    }
+    existing.notes.sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+    if (!existing.title && incoming.title) existing.title = incoming.title;
+    if (!existing.author && incoming.author) existing.author = incoming.author;
+    if (!existing.thumbnail && incoming.thumbnail) existing.thumbnail = incoming.thumbnail;
+    if (!existing.tags.length && incoming.tags.length) existing.tags = incoming.tags;
+    existing.updatedAt = Math.max(existing.updatedAt || 0, incoming.updatedAt || 0);
+  }
+
+  merged.settings.apiKey = currentKey;
+  return normalizeState(merged);
+}
