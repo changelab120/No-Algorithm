@@ -1005,6 +1005,7 @@ function backToHome() {
   playerHasError = false;
   playerEnded = false;
   hasStartedPlayback = false;
+  adMode = false;
   playerState = 'unstarted';
   els.watchPlayer.hidden = true;
   els.watchHome.hidden = false;
