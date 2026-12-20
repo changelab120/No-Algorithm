@@ -5,88 +5,90 @@
 /* ---------- Tokens ---------- */
 :root,
 [data-theme="dark"] {
-  --bg: #0b0e13;
-  --bg-soft: #0f131a;
-  --surface: #141a23;
-  --surface-2: #1b2230;
-  --surface-3: #253043;
-  --border: rgba(255, 255, 255, 0.075);
-  --border-strong: rgba(255, 255, 255, 0.15);
-  --text: #eef2f7;
-  --text-2: #b3bfd0;
-  --text-3: #7f8da2;
-  --accent: #6ee7c8;
-  --accent-strong: #3dd6b0;
-  --accent-grad-end: #a7f5e2;
-  --accent-ink: #052a23;
-  --accent-soft: rgba(110, 231, 200, 0.12);
-  --accent-border: rgba(110, 231, 200, 0.34);
-  --amber: #f6c177;
-  --amber-soft: rgba(246, 193, 119, 0.13);
-  --amber-border: rgba(246, 193, 119, 0.3);
-  --blue: #8fb8ff;
-  --blue-soft: rgba(143, 184, 255, 0.13);
-  --danger: #ff7f8a;
-  --danger-soft: rgba(255, 127, 138, 0.12);
-  --danger-border: rgba(255, 127, 138, 0.32);
-  --header-bg: rgba(11, 14, 19, 0.78);
-  --tabbar-bg: rgba(13, 17, 24, 0.88);
+  --bg: #0d0d0f;
+  --bg-soft: #121214;
+  --surface: #18181b;
+  --surface-2: #222225;
+  --surface-3: #2e2e33;
+  --border: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+  --text: #f4f4f5;
+  --text-2: #c4c4c8;
+  --text-3: #9a9aa2;
+  --accent: #e5e7eb;
+  --accent-strong: #ffffff;
+  --accent-grad-end: #f3f4f6;
+  --accent-ink: #111111;
+  --accent-soft: rgba(229, 231, 235, 0.12);
+  --accent-border: rgba(229, 231, 235, 0.32);
+  --amber: #a3a3a3;
+  --amber-soft: rgba(163, 163, 163, 0.14);
+  --amber-border: rgba(163, 163, 163, 0.32);
+  --blue: #8c8c8c;
+  --blue-soft: rgba(140, 140, 140, 0.14);
+  --danger: #a3a3a3;
+  --danger-ink: #111111;
+  --danger-soft: rgba(163, 163, 163, 0.12);
+  --danger-border: rgba(163, 163, 163, 0.3);
+  --header-bg: rgba(13, 13, 15, 0.8);
+  --tabbar-bg: rgba(15, 15, 17, 0.9);
   --shadow: 0 16px 44px rgba(0, 0, 0, 0.42);
   --shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.25);
-  --glow-a: rgba(110, 231, 200, 0.11);
-  --glow-b: rgba(143, 184, 255, 0.07);
-  --toast-bg: #212b3b;
-  --toast-text: #f3f6fa;
+  --glow-a: rgba(229, 231, 235, 0.07);
+  --glow-b: rgba(163, 163, 163, 0.05);
+  --toast-bg: #1b1b1f;
+  --toast-text: #f3f4f6;
   --skeleton-a: rgba(255, 255, 255, 0.05);
   --skeleton-b: rgba(255, 255, 255, 0.11);
-  --track: #27334a;
-  --dial-track: #2a3852;
+  --track: #3a3a40;
+  --dial-track: #3a3a40;
   --dial-tick: rgba(255, 255, 255, 0.32);
   --dial-hand: rgba(6, 10, 18, 0.6);
-  --dial-hub: #10151e;
+  --dial-hub: #111111;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%239aa6b8' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: dark;
 }
 
 [data-theme="light"] {
-  --bg: #f2f4f7;
-  --bg-soft: #e9edf2;
+  --bg: #ffffff;
+  --bg-soft: #f7f7f8;
   --surface: #ffffff;
-  --surface-2: #eef1f6;
-  --surface-3: #dfe5ed;
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.17);
-  --text: #111722;
-  --text-2: #47556a;
-  --text-3: #6c7a8e;
-  --accent: #0f9d7a;
-  --accent-strong: #0b8365;
-  --accent-grad-end: #0b7f66;
+  --surface-2: #f3f4f6;
+  --surface-3: #e5e7eb;
+  --border: rgba(17, 17, 17, 0.1);
+  --border-strong: rgba(17, 17, 17, 0.2);
+  --text: #111111;
+  --text-2: #444444;
+  --text-3: #777777;
+  --accent: #111111;
+  --accent-strong: #333333;
+  --accent-grad-end: #555555;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(15, 157, 122, 0.1);
-  --accent-border: rgba(15, 157, 122, 0.36);
-  --amber: #a6650a;
-  --amber-soft: rgba(180, 112, 15, 0.11);
-  --amber-border: rgba(180, 112, 15, 0.28);
-  --blue: #2e6fd6;
-  --blue-soft: rgba(46, 111, 214, 0.1);
-  --danger: #d43d4b;
-  --danger-soft: rgba(212, 61, 75, 0.09);
-  --danger-border: rgba(212, 61, 75, 0.28);
-  --header-bg: rgba(242, 244, 247, 0.82);
-  --tabbar-bg: rgba(248, 250, 252, 0.9);
-  --shadow: 0 16px 40px rgba(15, 23, 42, 0.1);
-  --shadow-sm: 0 4px 12px rgba(15, 23, 42, 0.07);
-  --glow-a: rgba(15, 157, 122, 0.09);
-  --glow-b: rgba(46, 111, 214, 0.06);
-  --toast-bg: #1b2433;
-  --toast-text: #f3f6fa;
-  --skeleton-a: rgba(15, 23, 42, 0.05);
-  --skeleton-b: rgba(15, 23, 42, 0.11);
-  --track: #d7dfe9;
-  --dial-track: #d6dfeb;
-  --dial-tick: rgba(15, 23, 42, 0.3);
-  --dial-hand: rgba(15, 23, 42, 0.5);
+  --accent-soft: rgba(17, 17, 17, 0.07);
+  --accent-border: rgba(17, 17, 17, 0.26);
+  --amber: #555555;
+  --amber-soft: rgba(85, 85, 85, 0.1);
+  --amber-border: rgba(85, 85, 85, 0.26);
+  --blue: #777777;
+  --blue-soft: rgba(119, 119, 119, 0.1);
+  --danger: #333333;
+  --danger-ink: #ffffff;
+  --danger-soft: rgba(51, 51, 51, 0.08);
+  --danger-border: rgba(51, 51, 51, 0.26);
+  --header-bg: rgba(255, 255, 255, 0.86);
+  --tabbar-bg: rgba(255, 255, 255, 0.94);
+  --shadow: 0 16px 40px rgba(0, 0, 0, 0.1);
+  --shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.07);
+  --glow-a: rgba(17, 17, 17, 0.05);
+  --glow-b: rgba(17, 17, 17, 0.03);
+  --toast-bg: #111111;
+  --toast-text: #ffffff;
+  --skeleton-a: rgba(17, 17, 17, 0.05);
+  --skeleton-b: rgba(17, 17, 17, 0.11);
+  --track: #e5e7eb;
+  --dial-track: #e5e7eb;
+  --dial-tick: rgba(17, 17, 17, 0.3);
+  --dial-hand: rgba(17, 17, 17, 0.55);
   --dial-hub: #ffffff;
   --select-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236c7a8e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   color-scheme: light;
@@ -503,7 +505,7 @@ select:focus-visible {
 
 .btn-danger {
   background: var(--danger);
-  color: #fff;
+  color: var(--danger-ink, #ffffff);
 }
 
 .btn-danger-ghost {
@@ -1270,7 +1272,7 @@ body.pseudo-fs-on {
 .player-poster {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 0; /* below the iframe (z-index 1): a poster can never cover video or an ad */
   width: 100%;
   height: 100%;
   object-fit: cover;
@@ -1299,6 +1301,13 @@ body.pseudo-fs-on {
    The top/bottom guards keep the title/channel/"Watch on YouTube" hotspots covered. */
 .player-frame.tap-to-play .player-scrim {
   pointer-events: none;
+}
+
+/* While an ad is on screen the whole iframe is open to taps so the ad's own
+   controls (Skip ad, etc.) can be reached. */
+.player-frame.ad-open .player-scrim {
+  pointer-events: none;
+  cursor: default;
 }
 
 .player-guard {
@@ -1379,7 +1388,7 @@ body.pseudo-fs-on {
   -webkit-backdrop-filter: blur(8px);
   backdrop-filter: blur(8px);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #dff7f1;
+  color: #f1f5f9;
   font-size: 11px;
   font-weight: 650;
   white-space: nowrap;
@@ -1448,8 +1457,8 @@ body.pseudo-fs-on {
   width: 34px;
   height: 34px;
   border-radius: 12px;
-  background: rgba(255, 127, 138, 0.16);
-  color: #ff9aa3;
+  background: rgba(255, 255, 255, 0.14);
+  color: #e5e7eb;
   flex-shrink: 0;
 }
 
@@ -1486,13 +1495,13 @@ body.pseudo-fs-on {
 
 .player-error .btn-soft,
 .player-ended .btn-soft {
-  background: rgba(110, 231, 200, 0.16);
-  color: #8ff3dd;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
 }
 
 .player-error .btn-ghost,
 .player-ended .btn-ghost {
-  color: #e7edf5;
+  color: #e5e5e5;
   border-color: rgba(255, 255, 255, 0.24);
 }
 
@@ -2392,7 +2401,7 @@ body.pseudo-fs-on {
   align-items: center;
   border-radius: 6px;
   background: rgba(8, 10, 14, 0.78);
-  color: #ff9aa3;
+  color: #f4f4f5;
   font-size: 10px;
   font-weight: 700;
   white-space: nowrap;
@@ -3130,7 +3139,7 @@ body.pseudo-fs-on {
 
 .toast-icon {
   display: inline-flex;
-  color: #8ff3dd;
+  color: #ffffff;
 }
 
 .toast-icon .ic {
@@ -3139,16 +3148,15 @@ body.pseudo-fs-on {
 }
 
 .toast-success .toast-icon {
-  color: #8ff3dd;
+  color: #ffffff;
 }
 
-.toast-warn .toast-icon,
-.toast-error .toast-icon {
-  color: #ffc27a;
+.toast-warn .toast-icon {
+  color: #d1d5db;
 }
 
 .toast-error .toast-icon {
-  color: #ff9aa3;
+  color: #e5e7eb;
 }
 
 .toast-msg {
@@ -4027,7 +4035,7 @@ dialog.sheet.sheet-sm {
 }
 
 /* ==========================================================================
-   SKETCH THEME — pure white paper, black ink, matcha (#A4B080) accents.
+   SKETCH THEME — pure white paper, black ink, monochrome grey accents.
    Hand-drawn wobbly outlines only: NO hatching / drop-shadow fills anywhere.
    ========================================================================== */
 [data-theme="sketch"] {
@@ -4035,25 +4043,26 @@ dialog.sheet.sheet-sm {
   --bg-soft: #ffffff;
   --surface: #ffffff;
   --surface-2: #ffffff;
-  --surface-3: #f0f1e8;
+  --surface-3: #f3f4f6;
   --border: #111111;
   --border-strong: #111111;
   --text: #111111;
   --text-2: #1d1d1d;
   --text-3: #4c4c4c;
-  --accent: #A4B080;
-  --accent-strong: #8b9867;
-  --accent-grad-end: #b9c59b;
-  --accent-ink: #111111;
-  --accent-soft: rgba(164, 176, 128, 0.24);
+  --accent: #111111;
+  --accent-strong: #333333;
+  --accent-grad-end: #555555;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(17, 17, 17, 0.08);
   --accent-border: #111111;
-  --amber: #111111;
-  --amber-soft: rgba(17, 17, 17, 0.07);
+  --amber: #555555;
+  --amber-soft: rgba(85, 85, 85, 0.1);
   --amber-border: #111111;
-  --blue: #6e7c4f;
-  --blue-soft: rgba(110, 124, 79, 0.16);
+  --blue: #777777;
+  --blue-soft: rgba(119, 119, 119, 0.12);
   --danger: #111111;
-  --danger-soft: #f2f2ea;
+  --danger-ink: #ffffff;
+  --danger-soft: #f3f4f6;
   --danger-border: #111111;
   --header-bg: #ffffff;
   --tabbar-bg: #ffffff;
@@ -4065,8 +4074,8 @@ dialog.sheet.sheet-sm {
   --toast-text: #ffffff;
   --skeleton-a: rgba(17, 17, 17, 0.06);
   --skeleton-b: rgba(17, 17, 17, 0.14);
-  --track: #e6e8dc;
-  --dial-track: #e6e8dc;
+  --track: #e5e7eb;
+  --dial-track: #e5e7eb;
   --dial-tick: rgba(17, 17, 17, 0.78);
   --dial-hand: #111111;
   --dial-hub: #ffffff;
@@ -4144,8 +4153,8 @@ dialog.sheet.sheet-sm {
 }
 [data-theme="sketch"] .btn-primary,
 [data-theme="sketch"] .btn-primary:hover {
-  background: #A4B080;
-  color: #111111;
+  background: #111111;
+  color: #ffffff;
   border-color: #111111;
   box-shadow: none;
 }
@@ -4166,8 +4175,8 @@ dialog.sheet.sheet-sm {
 [data-theme="sketch"] .seg-btn.active,
 [data-theme="sketch"] .adjust-strong,
 [data-theme="sketch"] .chip-btn[aria-pressed="true"] {
-  background: #A4B080;
-  color: #111111;
+  background: #111111;
+  color: #ffffff;
   border-color: #111111;
   font-weight: 800;
 }
@@ -4195,11 +4204,11 @@ dialog.sheet.sheet-sm {
   box-shadow: none;
 }
 [data-theme="sketch"] .switch-input:checked + .switch {
-  background: #A4B080;
+  background: #111111;
   border-color: #111111;
 }
 [data-theme="sketch"] .switch-input:checked + .switch::after {
-  background: #111111;
+  background: #ffffff;
 }
 [data-theme="sketch"] .chip {
   background: #ffffff;
@@ -4211,8 +4220,8 @@ dialog.sheet.sheet-sm {
 [data-theme="sketch"] .chip-title,
 [data-theme="sketch"] .count-badge,
 [data-theme="sketch"] .status-pill.is-connected {
-  background: #A4B080;
-  color: #111111;
+  background: #111111;
+  color: #ffffff;
   border-color: #111111;
 }
 [data-theme="sketch"] .count-badge {
@@ -4222,7 +4231,7 @@ dialog.sheet.sheet-sm {
   color: #111111;
   text-decoration: underline;
   text-decoration-style: wavy;
-  text-decoration-color: #A4B080;
+  text-decoration-color: #111111;
   text-underline-offset: 4px;
 }
 [data-theme="sketch"] .text-link {
@@ -4232,7 +4241,7 @@ dialog.sheet.sheet-sm {
 }
 [data-theme="sketch"] .accent-text {
   color: #111111;
-  background-image: linear-gradient(transparent 58%, rgba(164, 176, 128, 0.85) 58%, rgba(164, 176, 128, 0.85) 92%, transparent 92%);
+  background-image: linear-gradient(transparent 58%, rgba(17, 17, 17, 0.14) 58%, rgba(17, 17, 17, 0.14) 92%, transparent 92%);
   background-repeat: no-repeat;
   background-size: 100% 100%;
   padding: 0 2px;
@@ -4245,7 +4254,7 @@ dialog.sheet.sheet-sm {
   font-weight: 800;
 }
 [data-theme="sketch"] .eyebrow-dot {
-  background: #A4B080;
+  background: #111111;
 }
 [data-theme="sketch"] .app-header {
   border-bottom: 2px solid #111111;
@@ -4266,7 +4275,7 @@ dialog.sheet.sheet-sm {
   color: #111111;
 }
 [data-theme="sketch"] .tab-btn.active::before {
-  background: #A4B080;
+  background: #111111;
   height: 4px;
   width: 22px;
 }
@@ -4287,7 +4296,7 @@ dialog.sheet.sheet-sm {
   accent-color: #111111;
 }
 [data-theme="sketch"] .progress-row .seek-slider::-webkit-slider-runnable-track {
-  background: linear-gradient(to right, #A4B080 var(--fill, 0%), #e6e8dc var(--fill, 0%));
+  background: linear-gradient(to right, #111111 var(--fill, 0%), #e5e7eb var(--fill, 0%));
   border: 1.5px solid #111111;
 }
 [data-theme="sketch"] .progress-row .seek-slider::-webkit-slider-thumb {
@@ -4296,8 +4305,8 @@ dialog.sheet.sheet-sm {
   box-shadow: none;
 }
 [data-theme="sketch"] .speed-chip.active {
-  background: #A4B080;
-  color: #111111;
+  background: #111111;
+  color: #ffffff;
   border-color: #111111;
 }
 [data-theme="sketch"] .speed-chip {
@@ -4310,7 +4319,8 @@ dialog.sheet.sheet-sm {
   border-color: #111111;
 }
 [data-theme="sketch"] .toast-action {
-  color: #A4B080;
+  color: #ffffff;
+  text-decoration: underline;
 }
 [data-theme="sketch"] .empty-state .empty-icon {
   border: 2px solid #111111;
@@ -4319,41 +4329,41 @@ dialog.sheet.sheet-sm {
   color: #111111;
 }
 [data-theme="sketch"] code {
-  background: #f0f1e8;
+  background: #f3f4f6;
   color: #111111;
   border: 1px solid #111111;
   border-radius: 6px;
   padding: 0 4px;
 }
 
-/* Sketch timer dial: matcha wedge for remaining focus time, ink for break,
-   deep matcha for stopwatch — against warm paper "elapsed" colour. */
+/* Sketch timer dial: ink wedge for remaining focus time, mid grey for break,
+   slate grey for stopwatch — against light grey "elapsed" colour. */
 [data-theme="sketch"] .timer-dial {
   background: #ffffff;
   border: 2.5px solid #111111;
   box-shadow: none;
-  --dial-live: #A4B080;
-  --dial-rest: #e6e8dc;
-  --dial-glow: rgba(164, 176, 128, 0.35);
+  --dial-live: #111111;
+  --dial-rest: #e5e7eb;
+  --dial-glow: rgba(17, 17, 17, 0.16);
 }
 [data-theme="sketch"] .timer-dial-face {
   inset: 6px;
   box-shadow: inset 0 0 0 1.5px #111111;
 }
 [data-theme="sketch"] .timer-card.is-break .timer-dial {
-  --dial-live: #111111;
+  --dial-live: #7a7a7a;
 }
 [data-theme="sketch"] .timer-card.is-stopwatch .timer-dial {
-  --dial-live: #6e7c4f;
+  --dial-live: #333333;
 }
 [data-theme="sketch"] .timer-card.is-break .legend-live {
-  background: #111111;
+  background: #7a7a7a;
 }
 [data-theme="sketch"] .timer-card.is-stopwatch .legend-live {
-  background: #6e7c4f;
+  background: #333333;
 }
 [data-theme="sketch"] .timer-card.is-running .timer-dial {
-  box-shadow: 0 0 0 4px rgba(164, 176, 128, 0.35);
+  box-shadow: 0 0 0 4px rgba(17, 17, 17, 0.14);
 }
 [data-theme="sketch"] .timer-dial::before {
   width: 2.5px;
@@ -4370,7 +4380,7 @@ dialog.sheet.sheet-sm {
 }
 [data-theme="sketch"] .timer-card.is-break .timer-phase {
   text-decoration: underline;
-  text-decoration-color: #A4B080;
+  text-decoration-color: #111111;
   text-underline-offset: 3px;
 }
 
@@ -4386,7 +4396,7 @@ dialog.sheet.sheet-sm {
   width: 92px;
   height: 8px;
   margin-top: 4px;
-  background: no-repeat left center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10'%3E%3Cpath d='M2 6c14-6 24 3 38-1s22-5 36 0 28 1 42-3' fill='none' stroke='%23A4B080' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
+  background: no-repeat left center / contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 10'%3E%3Cpath d='M2 6c14-6 24 3 38-1s22-5 36 0 28 1 42-3' fill='none' stroke='%23555555' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E");
 }
 [data-theme="sketch"] .hero h1 {
   letter-spacing: -0.03em;
@@ -4399,7 +4409,7 @@ dialog.sheet.sheet-sm {
   background: #111111;
 }
 [data-theme="sketch"] .rw-weekbar i {
-  background: #A4B080;
+  background: #c4c4c4;
   border: 1.5px solid #111111;
 }
 [data-theme="sketch"] .rw-weekbar.is-today i {

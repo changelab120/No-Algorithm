@@ -36,7 +36,13 @@ export async function fetchTextSmart(url, { proxyUrl = '' } = {}) {
   const proxy = normalizeProxyUrl(proxyUrl);
   const attempts = [];
   if (proxy) attempts.push({ name: 'worker', url: `${proxy}/fetch?url=${encodeURIComponent(url)}` });
-  attempts.push({ name: 'direct', url });
+  // YouTube sends no CORS headers, so a direct cross-origin fetch only produces
+  // a blocked-request error in the console. Try it only for same-origin URLs.
+  try {
+    if (new URL(url, location.href).origin === location.origin) attempts.push({ name: 'direct', url });
+  } catch (error) {
+    /* ignore malformed url */
+  }
   for (const wrap of PUBLIC_CORS_PROXIES) attempts.push({ name: 'relay', url: wrap(url) });
 
   const errors = [];
@@ -108,6 +114,9 @@ export async function resolveChannel(input, { proxyUrl = '' } = {}) {
   let pageUrl;
   if (ref.url) {
     pageUrl = ref.url.split('?')[0].replace(/\/+$/, '');
+    if (/\/(videos|shorts|streams|playlists|about|featured)$/i.test(pageUrl)) {
+      pageUrl = pageUrl.replace(/\/[^/]+$/, '');
+    }
     pageUrl += '/videos';
   } else {
     pageUrl = `https://www.youtube.com/${ref.handle}/videos`;

@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.2.0';
+export const APP_VERSION = '1.3.0';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -21,7 +21,8 @@ export const THEMES = ['dark', 'light', 'sketch'];
 
 export function defaultSettings() {
   return {
-    theme: 'dark',
+    theme: 'sketch',
+    monoTheme: true, // v1.3: one-time switch of pre-v1.3 (dark-default) saves to the white monochrome default
     defaultRate: 1,
     lockPlayer: true,
     rememberPosition: true,
@@ -93,7 +94,8 @@ export function sanitizeSettings(raw) {
   if (!raw || typeof raw !== 'object') return defaults;
   const search = raw.search && typeof raw.search === 'object' ? raw.search : {};
   return {
-    theme: THEMES.includes(raw.theme) ? raw.theme : 'dark',
+    theme: THEMES.includes(raw.theme) ? raw.theme : 'sketch',
+    monoTheme: raw.monoTheme === true,
     defaultRate: PLAYBACK_RATES.includes(Number(raw.defaultRate))
       ? Number(raw.defaultRate)
       : defaults.defaultRate,
@@ -352,7 +354,17 @@ export function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createDefaultState();
-    return normalizeState(JSON.parse(raw));
+    const parsed = JSON.parse(raw);
+    const state = normalizeState(parsed);
+    // v1.3 (monochrome white default): saves created before this release had
+    // theme 'dark' only because it was the old default. Move them once to the
+    // new default (sketch), then remember the user's own later theme choice.
+    if (!state.settings.monoTheme) {
+      state.settings.theme = 'sketch';
+      state.settings.monoTheme = true;
+      saveState(state);
+    }
+    return state;
   } catch (error) {
     return createDefaultState();
   }

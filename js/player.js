@@ -84,6 +84,7 @@ export class FocusPlayer {
     this.state = 'unstarted';
     this.lastError = null;
     this.autoplayBlocked = false;
+    this.userPaused = false;
     this.rate = 1;
     this._ticker = null;
     this._loadId = 0;
@@ -97,6 +98,7 @@ export class FocusPlayer {
     this.state = 'unstarted';
     this.lastError = null;
     this.autoplayBlocked = false;
+    this.userPaused = false;
     this.options = {
       startTime: Math.max(0, Math.floor(Number(options.startTime) || 0)),
       autoplay: options.autoplay !== false,
@@ -133,8 +135,11 @@ export class FocusPlayer {
       autoplay: this.options.autoplay ? 1 : 0,
       enablejsapi: 1,
       start: this.options.startTime,
-      origin: window.location.origin,
     };
+    // `origin` must be a real web origin; file:// previews report "null" and
+    // would make YouTube ignore every API message instead of loading the player.
+    const origin = window.location.origin;
+    if (origin && origin !== 'null') playerVars.origin = origin;
 
     try {
       this.player = new YT.Player(hostEl, {
@@ -237,10 +242,14 @@ export class FocusPlayer {
       this._hardenIframe();
     } else if (state === 'ended' || state === 'paused' || state === 'cued') {
       this._stopTicker();
-      this._emitTime();
       if (state === 'ended') this._pendingSeek = null;
     }
+    // Notify the app of the new state first so it can flag ad playback before
+    // the time/duration snapshot is emitted (an ad reports its own 0:15 clock).
     this.onStateChange(state);
+    if (state === 'ended' || state === 'paused' || state === 'cued') {
+      this._emitTime();
+    }
   }
 
   _handleError(event, loadId) {
@@ -297,10 +306,12 @@ export class FocusPlayer {
   }
 
   play() {
+    this.userPaused = false;
     this._call('playVideo');
   }
 
   pause() {
+    this.userPaused = true;
     this._call('pauseVideo');
   }
 
@@ -379,6 +390,8 @@ export class FocusPlayer {
     this._loadId++;
     this._stopTicker();
     this.ready = false;
+    this.userPaused = false;
+    this.autoplayBlocked = false;
     this.state = 'unstarted';
     this._pendingSeek = null;
     if (this.player) {

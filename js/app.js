@@ -82,6 +82,7 @@ let playerLoading = false;
 let playerHasError = false;
 let playerEnded = false;
 let hasStartedPlayback = false;
+let adMode = false; // YouTube pre-roll / mid-roll ad is playing (state reports paused/cued)
 let playerState = 'unstarted';
 let playerLoadTimeout = null;
 let playRate = 1;
@@ -275,13 +276,13 @@ function wireDialogs() {
 // ---------------------------------------------------------------------------
 // Theme
 // ---------------------------------------------------------------------------
-const THEME_ORDER = ['dark', 'light', 'sketch'];
-const THEME_META = { dark: '#0b0e13', light: '#f3f5f8', sketch: '#ffffff' };
+const THEME_ORDER = ['sketch', 'light', 'dark'];
+const THEME_META = { dark: '#0d0d0f', light: '#ffffff', sketch: '#ffffff' };
 const THEME_LABEL = { dark: '다크', light: '라이트', sketch: '스케치' };
 const THEME_ICON = { dark: '#i-moon', light: '#i-sun', sketch: '#i-sun' };
 
 function applyTheme(theme, { persist = true } = {}) {
-  const t = THEME_ORDER.includes(theme) ? theme : 'dark';
+  const t = THEME_ORDER.includes(theme) ? theme : 'sketch';
   document.documentElement.dataset.theme = t;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_META[t]);
@@ -591,33 +592,45 @@ function updatePlayerOverlay() {
   const active = playerState === 'playing' || playerState === 'buffering';
   setPlayToggleIcon(active);
 
-  const showSpinner = !playerHasError && (playerLoading || playerState === 'buffering');
+  // During a YouTube ad the IFrame API reports PAUSED (2) (or CUED) rather than
+  // PLAYING, so our own overlays must stay out of the way: no spinner, no big
+  // play button, and no scrim/guards — taps go straight to the ad so its
+  // "Skip ad" button works.
+  const adOpen = adMode && !playerHasError && !playerEnded;
+  els.playerFrame.classList.toggle('ad-open', adOpen);
+
+  const showSpinner = !playerHasError && !adOpen && (playerLoading || playerState === 'buffering');
   els.playerBuffering.hidden = !showSpinner;
 
   const waitingState =
     playerState === 'paused' || playerState === 'unstarted' || playerState === 'cued';
   const showBigPlay =
-    playerReady && !playerHasError && !playerEnded && !active && waitingState;
+    playerReady && !playerHasError && !playerEnded && !active && waitingState && !adOpen;
   els.playerBigplay.hidden = !showBigPlay;
 
   // With the lock on and playback not running, the centre of the player must
   // stay tappable so the gesture reaches YouTube's own play button directly
   // (mobile browsers refuse scripted playVideo() without that in-frame tap).
   const tapToPlay =
-    Boolean(data.settings.lockPlayer) && playerReady && !playerHasError && !playerEnded && !active && waitingState;
+    Boolean(data.settings.lockPlayer) && playerReady && !playerHasError && !playerEnded && !active && waitingState && !adOpen;
   els.playerFrame.classList.toggle('tap-to-play', tapToPlay);
   if (els.playerGuardTop) els.playerGuardTop.hidden = !tapToPlay;
   if (els.playerGuardBottom) els.playerGuardBottom.hidden = !tapToPlay;
   if (els.playerScrim) {
     els.playerScrim.setAttribute(
       'aria-label',
-      tapToPlay ? '플레이어 영역 — 가운데를 누르면 재생' : '플레이어 영역 — 누르면 재생 또는 일시정지'
+      adOpen
+        ? '광고 재생 중 — 광고 화면을 직접 누를 수 있어요'
+        : tapToPlay
+        ? '플레이어 영역 — 가운데를 누르면 재생'
+        : '플레이어 영역 — 누르면 재생 또는 일시정지'
     );
   }
 
   els.playerEnded.hidden = !playerEnded || playerHasError;
-  // Keep the thumbnail poster visible above the iframe until playback actually starts.
-  els.playerPoster.hidden = playerHasError || hasStartedPlayback;
+  // The poster sits *behind* the iframe (z-index 0) and is dropped as soon as
+  // the player is ready — it can never cover the video or an ad again.
+  els.playerPoster.hidden = playerHasError || hasStartedPlayback || playerReady;
 }
 
 function openVideo(videoId, { startTime = null, autoplay = true, silent = false } = {}) {
@@ -683,6 +696,7 @@ function startPlayer(video, { startTime = 0, autoplay = true } = {}) {
   playerHasError = false;
   playerEnded = false;
   hasStartedPlayback = false;
+  adMode = false;
   endedRewarded = false;
   watchCredit = { lastAt: 0, seconds: 0 };
   playerState = 'unstarted';
@@ -741,14 +755,17 @@ function handlePlayerReady({ duration, rate }) {
   playerLoading = false;
   playerHasError = false;
 
+  // onReady can land while an ad is already on screen; trust the duration only
+  // when it is not an ad-owned paused state.
+  const trustDuration = !(player && player.state === 'paused' && !player.userPaused && !player.autoplayBlocked);
   const video = currentVideo();
   if (video) {
-    if (duration > 0) video.duration = Math.round(duration);
+    if (duration > 0 && trustDuration) video.duration = Math.round(duration);
     if (video.embedBlocked) video.embedBlocked = false;
     video.updatedAt = Date.now();
     persistSoon();
   }
-  if (duration > 0) {
+  if (duration > 0 && trustDuration) {
     currentDuration = duration;
     els.timeTotal.textContent = formatTime(duration);
   }
@@ -775,10 +792,20 @@ function handlePlayerState(state) {
   watchCredit.lastAt = 0;
 
   if (state === 'playing') {
+    adMode = false;
     playerEnded = false;
     hasStartedPlayback = true;
     els.playerEnded.hidden = true;
     if (data.settings.lockPlayer) showLockChip('집중 잠금 — 유튜브 앱으로 나가지 않아요', 1600);
+  } else if (state === 'paused') {
+    // YouTube reports an ad as -1 → 5 (cued) → 2 (paused) and ignores
+    // playVideo()/pauseVideo() while it runs. Without a pause request from us
+    // (or a blocked autoplay) a PAUSED state means an ad is on screen.
+    const userPaused = Boolean(player && player.userPaused);
+    const autoplayBlocked = Boolean(player && player.autoplayBlocked);
+    adMode = playerReady && !playerEnded && !userPaused && !autoplayBlocked;
+  } else if (state === 'ended' || state === 'cued' || state === 'unstarted') {
+    adMode = false;
   }
   if (state === 'ended') {
     playerEnded = true;
@@ -794,7 +821,7 @@ function handlePlayerState(state) {
       onVideoCompleted();
     }
   }
-  if (state === 'paused') {
+  if (state === 'paused' && !adMode) {
     saveCurrentPosition();
   }
   updatePlayerOverlay();
@@ -802,6 +829,7 @@ function handlePlayerState(state) {
 
 function handleAutoplayBlocked() {
   if (!currentVideoId) return;
+  adMode = false;
   updatePlayerOverlay();
   if (data.settings.lockPlayer) {
     showLockChip('플레이어 가운데를 탭하면 재생돼요', 2600);
@@ -814,6 +842,7 @@ function handlePlayerTap() {
     return;
   }
   if (!player.togglePlay()) return;
+  if (player.userPaused) adMode = false;
   if (player.autoplayBlocked) {
     showLockChip('플레이어 가운데를 탭하면 재생돼요', 2600);
     return;
@@ -901,6 +930,11 @@ function showPlayerError(codeOrKind) {
 
 function handlePlayerTime(current, duration) {
   if (!currentVideoId || playerHasError) return;
+  // A YouTube ad reports its own short clock/duration; never let it overwrite
+  // the video's position or length. Before the real video has played (loading,
+  // cued, or a pre-roll ad) the player's clock belongs to the ad/loader.
+  if (adMode) return;
+  if (!hasStartedPlayback && playerState !== 'playing') return;
   creditWatchTime();
   if (duration > 0) {
     currentDuration = duration;
@@ -943,6 +977,7 @@ function updateRateUI(rate) {
 function saveCurrentPosition(force = false) {
   const video = currentVideo();
   if (!video || !player || !playerReady || playerHasError) return;
+  if (adMode) return; // an ad's clock/duration is not the video's position
   try {
     const current = player.getCurrentTime();
     const duration = player.getDuration();
@@ -1838,20 +1873,21 @@ function exportNotesCard() {
   const font = (weight, size) =>
     `${weight} ${size}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif`;
 
-  // paper + ink frame + matcha header band (matches the sketch theme, crisp solid lines only)
+  // paper + ink frame + ink header band, light grey footer band (monochrome sketch)
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, W, H);
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = 10;
   ctx.strokeRect(34, 34, W - 68, H - 68);
-  ctx.fillStyle = '#A4B080';
-  ctx.fillRect(39, 39, W - 78, 152);
   ctx.fillStyle = '#111111';
+  ctx.fillRect(39, 39, W - 78, 152);
+  ctx.fillStyle = '#ffffff';
   ctx.font = font(800, 54);
   ctx.fillText('NO DISTRACTION', 78, 112);
   ctx.font = font(700, 30);
   ctx.fillText('집중 학습 인증 카드', 78, 156);
 
+  ctx.fillStyle = '#111111';
   ctx.font = font(800, 50);
   const titleLines = wrapCanvasLines(ctx, video.title || video.id, W - 156, 2);
   let y = 282;
@@ -1901,7 +1937,7 @@ function exportNotesCard() {
     ctx.fillText(`외 ${notes.length - maxItems}개 메모`, 78, Math.min(y, footerTop - 26));
   }
 
-  ctx.fillStyle = '#A4B080';
+  ctx.fillStyle = '#f3f4f6';
   ctx.fillRect(39, footerTop, W - 78, H - 39 - footerTop);
   ctx.strokeStyle = '#111111';
   ctx.lineWidth = 4;
@@ -3470,7 +3506,7 @@ async function resetAllData() {
   folderEditingId = null;
   clearSearchCache();
   if (noiseEngine) noiseEngine.stop();
-  applyTheme('dark', { persist: false });
+  applyTheme(data.settings.theme, { persist: false });
   timer.reset();
   if (timer.mode !== 'pomodoro') timer.setMode('pomodoro');
   timer.configure();

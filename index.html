@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ko" data-theme="dark">
+<html lang="ko" data-theme="sketch">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>No Distraction — 보고 싶은 영상만, 집중해서 보기</title>
   <meta name="description" content="유튜브 알고리즘과 쇼츠, 댓글, 알림 없이 보고 싶은 영상만 집중해서 시청하는 모바일 퍼스트 PWA.">
-  <meta name="theme-color" content="#0b0e13">
+  <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="dark light">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -30,9 +30,9 @@
         var raw = localStorage.getItem('no-distraction:v1');
         var parsed = raw ? JSON.parse(raw) : null;
         var theme = parsed && parsed.settings && parsed.settings.theme;
-        document.documentElement.dataset.theme = theme === 'light' || theme === 'sketch' ? theme : 'dark';
+        document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'sketch';
       } catch (error) {
-        document.documentElement.dataset.theme = 'dark';
+        document.documentElement.dataset.theme = 'sketch';
       }
     })();
   </script>
@@ -41,9 +41,9 @@
   <!-- Inline SVG sprite (icons) -->
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="i-logo" viewBox="0 0 48 48">
-      <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="#101720" stroke="rgba(110,231,200,.28)" stroke-width="1.5"/>
-      <path d="M12 17.5v-2.5a3 3 0 0 1 3-3h2.5M36 17.5v-2.5a3 3 0 0 0-3-3h-2.5M12 30.5v2.5a3 3 0 0 0 3 3h2.5M36 30.5v2.5a3 3 0 0 1-3 3h-2.5" fill="none" stroke="#6ee7c8" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M20.2 16.9v14.2a1 1 0 0 0 1.52.85l11.1-7.1a1 1 0 0 0 0-1.7l-11.1-7.1a1 1 0 0 0-1.52.85Z" fill="#6ee7c8"/>
+      <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="#111111" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>
+      <path d="M12 17.5v-2.5a3 3 0 0 1 3-3h2.5M36 17.5v-2.5a3 3 0 0 0-3-3h-2.5M12 30.5v2.5a3 3 0 0 0 3 3h2.5M36 30.5v2.5a3 3 0 0 1-3 3h-2.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M20.2 16.9v14.2a1 1 0 0 0 1.52.85l11.1-7.1a1 1 0 0 0 0-1.7l-11.1-7.1a1 1 0 0 0-1.52.85Z" fill="#ffffff"/>
     </symbol>
     <symbol id="i-watch" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9"/>

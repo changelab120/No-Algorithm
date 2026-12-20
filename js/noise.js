@@ -189,6 +189,13 @@ export class NoiseEngine {
         /* ignore */
       }
     }
+    if (this.gain) {
+      try {
+        this.gain.disconnect();
+      } catch (error) {
+        /* ignore */
+      }
+    }
     this.sources = [];
     this.nodes = [];
     this.gain = null;
