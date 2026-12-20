@@ -66,6 +66,15 @@ import {
   fetchChannelFeed,
   fetchPlaylistInvidious,
 } from './feed.js';
+import { CelebrationFX } from './confetti.js';
+import { CERT_FORMATS, buildCertificate, certificateHeadline } from './certificate.js';
+import {
+  buildVideoMarkdown,
+  buildArchiveMarkdown,
+  heatmapData,
+  archiveTotals,
+  formatStamp,
+} from './archive.js';
 
 // ---------------------------------------------------------------------------
 // App state
@@ -94,9 +103,16 @@ let lockChipTimer = null;
 let audioCtx = null;
 let noiseEngine = null;
 let watchCredit = { lastAt: 0, seconds: 0 };
+let sessionWatchSec = 0; // seconds of the current video actually watched (not an ad)
 let endedRewarded = false;
 let feedBusy = false;
 let playlistBusy = false;
+
+let celebration = null;
+let celebrationOpen = false;
+let certState = { videoId: null, format: 'story', canvas: null, dataUrl: '', blob: null, filename: '' };
+let arFilter = { query: '', tag: null };
+const arSelected = new Set();
 
 let editingVideoId = null;
 let sheetStatus = 'learning';
@@ -307,7 +323,7 @@ function applyTheme(theme, { persist = true } = {}) {
 // Tabs & navigation
 // ---------------------------------------------------------------------------
 function switchTab(tab) {
-  const target = ['watch', 'feed', 'library', 'search', 'settings'].includes(tab) ? tab : 'watch';
+  const target = ['watch', 'feed', 'library', 'archive', 'search', 'settings'].includes(tab) ? tab : 'watch';
   activeTab = target;
 
   els.views.forEach((view) => {
@@ -323,6 +339,7 @@ function switchTab(tab) {
   });
 
   if (target === 'library') renderLibrary();
+  else if (target === 'archive') renderArchive();
   else if (target === 'feed') renderFeed();
   else if (target === 'search') renderSearchView();
   else if (target === 'settings') {
@@ -378,7 +395,7 @@ function handleLaunchParameters() {
   }
 
   const tab = params.get('tab');
-  if (tab && ['watch', 'feed', 'library', 'search', 'settings'].includes(tab)) {
+  if (tab && ['watch', 'feed', 'library', 'archive', 'search', 'settings'].includes(tab)) {
     cleanLaunchUrl();
     switchTab(tab);
   }
@@ -699,6 +716,7 @@ function startPlayer(video, { startTime = 0, autoplay = true } = {}) {
   adMode = false;
   endedRewarded = false;
   watchCredit = { lastAt: 0, seconds: 0 };
+  sessionWatchSec = 0;
   playerState = 'unstarted';
   playRate = Number(data.settings.defaultRate) || 1;
   currentStartTime = Math.max(0, Math.floor(startTime || 0));
@@ -816,7 +834,9 @@ function handlePlayerState(state) {
       persistNow();
     }
     renderEndedDoneState();
-    if (!endedRewarded) {
+    // Only count a completion when the real video (never an ad) was actually
+    // watched for a meaningful stretch before the ENDED event.
+    if (!endedRewarded && isVideoCompletionEligible()) {
       endedRewarded = true;
       onVideoCompleted();
     }
@@ -1511,6 +1531,14 @@ function handleTimerComplete({ type, sessionMin }) {
     addSavedTime(data.rewards, sec, 'pomodoro');
     addPoints(data.rewards, POINT_RULES.pomodoroComplete);
     const rewardResult = rewardChanged({ prevPoints, toastNew: false, persist: 'now' });
+    pushSession({
+      kind: 'focus',
+      sec,
+      minutes,
+      videoId: currentVideoId || null,
+      title: `${minutes}분 집중 완주`,
+      points: POINT_RULES.pomodoroComplete,
+    });
     const body = `${data.settings.breakMin}분 휴식 시간이에요. 잠시 눈을 쉬어 보세요.`;
     notify('집중 완료!', body);
     toast(
@@ -1518,6 +1546,14 @@ function handleTimerComplete({ type, sessionMin }) {
       { type: 'success', duration: 5200 }
     );
     toastUnlocks(rewardResult, rewardResult.unlockedNoises);
+    if (activeTab === 'archive') renderArchive();
+    showRewardCelebration({
+      kind: 'pomodoro',
+      sessionSec: sec,
+      pointsEarned: POINT_RULES.pomodoroComplete,
+      result: rewardResult,
+      video: null,
+    });
   } else {
     playChime('break');
     vibrate([120]);
@@ -1602,6 +1638,7 @@ function creditWatchTime() {
   const delta = Math.min(4000, Math.max(0, now - watchCredit.lastAt));
   watchCredit.lastAt = now;
   if (playerState !== 'playing') return;
+  sessionWatchSec += delta / 1000;
   watchCredit.seconds += delta / 1000;
   if (watchCredit.seconds < 60) return;
   while (watchCredit.seconds >= 60) {
@@ -1615,6 +1652,36 @@ function creditWatchTime() {
   }
 }
 
+/** A video only counts as completed after a meaningful stretch of real playback. */
+function isVideoCompletionEligible() {
+  if (adMode || playerHasError) return false;
+  const duration = Math.max(0, Number(currentDuration) || Number(currentVideo()?.duration) || 0);
+  if (duration <= 0) return sessionWatchSec >= 3;
+  const needed = Math.min(15, Math.max(3, duration * 0.2));
+  return sessionWatchSec + 0.4 >= needed;
+}
+
+function pushSession({ kind = 'focus', sec = 0, minutes = 0, videoId = null, title = '', points = 0 } = {}) {
+  const now = Date.now();
+  const seconds = Math.max(0, Math.round(Number(sec) || 0));
+  const session = {
+    id: uid('ses'),
+    kind: kind === 'video' ? 'video' : 'focus',
+    at: now,
+    dateKey: localDateKey(new Date(now)),
+    sec: seconds,
+    minutes: Math.max(1, Math.round(Number(minutes) || seconds / 60)),
+    videoId: videoId && isValidVideoId(videoId) ? videoId : null,
+    title: String(title || '').slice(0, 160),
+    points: Math.max(0, Math.round(Number(points) || 0)),
+  };
+  if (!Array.isArray(data.sessions)) data.sessions = [];
+  data.sessions.unshift(session);
+  if (data.sessions.length > 500) data.sessions.length = 500;
+  persistSoon();
+  return session;
+}
+
 function onVideoCompleted() {
   const video = currentVideo();
   const sec = Math.max(0, Math.round(Number(video?.duration) || currentDuration || 0));
@@ -1622,6 +1689,15 @@ function onVideoCompleted() {
   addSavedTime(data.rewards, sec, 'video');
   addPoints(data.rewards, POINT_RULES.videoComplete);
   const result = rewardChanged({ prevPoints, toastNew: false, persist: 'now' });
+  if (video) {
+    pushSession({
+      kind: 'video',
+      sec,
+      videoId: video.id,
+      title: video.title || `YouTube 영상 ${video.id}`,
+      points: POINT_RULES.videoComplete,
+    });
+  }
   toast(`영상 완주! +${POINT_RULES.videoComplete}P · ${formatSavedTime(sec)} 되찾았어요`, {
     type: 'success',
     duration: 4400,
@@ -1629,6 +1705,78 @@ function onVideoCompleted() {
   toastUnlocks(result, result.unlockedNoises);
   renderRecent();
   if (activeTab === 'library') renderLibrary();
+  if (activeTab === 'archive') renderArchive();
+  showRewardCelebration({
+    kind: 'video',
+    sessionSec: sec,
+    pointsEarned: POINT_RULES.videoComplete,
+    result,
+    video,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Completion celebration (themed Canvas confetti + saved time / streak)
+// ---------------------------------------------------------------------------
+function showRewardCelebration({ kind = 'video', sessionSec = 0, pointsEarned = 0, result = {}, video = null } = {}) {
+  const overlay = els.rewardCelebration;
+  if (!overlay) return;
+  const todayKey = localDateKey();
+  const todaySec = Number(data.rewards.daily?.[todayKey]?.savedSec) || 0;
+  const todayMin = todaySec > 0 ? Math.max(1, Math.round(todaySec / 60)) : 0;
+  const streak = Math.max(1, Number(data.rewards.streak) || 0);
+  const sessionMin = Math.max(1, Math.round(Number(sessionSec) / 60));
+  const fallbackMin = video?.duration > 0 ? Math.max(1, Math.round(video.duration / 60)) : sessionMin;
+  const displayMin = todayMin > 0 ? todayMin : fallbackMin;
+
+  els.rcEyebrow.textContent = kind === 'pomodoro' ? '집중 타이머 완주' : '영상 완주';
+  els.rcMedalText.textContent = `${sessionMin}분`;
+  els.rcTodayMin.textContent = `${displayMin}분`;
+  els.rcStreak.textContent = `${streak}일`;
+  els.rcSession.textContent =
+    kind === 'pomodoro' ? `집중 완주 · ${sessionMin}분` : `영상 완주 · ${formatSavedTime(sessionSec)}`;
+  els.rcStatSession.textContent = kind === 'pomodoro' ? `${sessionMin}분` : formatSavedTime(sessionSec);
+  els.rcStatToday.textContent = `${displayMin}분`;
+  els.rcStatStreak.textContent = `${streak}일`;
+  els.rcStatTotal.textContent = formatSavedTime(data.rewards.savedSec || 0);
+
+  const chips = [];
+  chips.push(`<span class="rc-chip rc-chip-points">+${pointsEarned}P · 총 ${data.rewards.lifetimePoints || 0}P</span>`);
+  for (const id of result?.unlockedNoises || []) {
+    const n = noiseById(id);
+    if (n) chips.push(`<span class="rc-chip">${n.emoji} 새 소리 · ${esc(n.name)}</span>`);
+  }
+  for (const badge of result?.earnedBadges || []) {
+    chips.push(`<span class="rc-chip">${badge.emoji} 새 뱃지 · ${esc(badge.name)}</span>`);
+  }
+  for (const t of result?.newTitles || []) {
+    chips.push(`<span class="rc-chip">칭호 · ${esc(t.name)}</span>`);
+  }
+  els.rcRewards.innerHTML = chips.join('');
+  overlay.dataset.kind = kind;
+  overlay.dataset.theme = data.settings.theme || 'sketch';
+  overlay.hidden = false;
+  document.body.classList.add('celebration-open');
+  celebrationOpen = true;
+
+  if (!celebration && els.rewardFx) celebration = new CelebrationFX(els.rewardFx);
+  const theme = data.settings.theme || 'sketch';
+  requestAnimationFrame(() => {
+    if (celebrationOpen && celebration) celebration.start(theme);
+  });
+  try {
+    els.rcCloseBtn.focus({ preventScroll: true });
+  } catch (error) {
+    /* focus is optional */
+  }
+}
+
+function closeRewardCelebration() {
+  if (!celebrationOpen) return;
+  celebrationOpen = false;
+  if (celebration) celebration.stop();
+  if (els.rewardCelebration) els.rewardCelebration.hidden = true;
+  document.body.classList.remove('celebration-open');
 }
 
 function getNoiseEngine() {
@@ -1636,7 +1784,7 @@ function getNoiseEngine() {
   return noiseEngine;
 }
 
-function toggleNoise(id) {
+async function toggleNoise(id) {
   const unlocked = new Set(noiseUnlockedIds());
   const info = noiseById(id);
   if (!info) return;
@@ -1646,13 +1794,13 @@ function toggleNoise(id) {
   }
   const engine = getNoiseEngine();
   try {
-    engine.toggle(id);
+    const result = await engine.toggle(id);
+    renderRewards();
+    if (result) toast(`${info.emoji} ${info.name} 재생 중`, { duration: 1800 });
   } catch (error) {
+    renderRewards();
     toast(error?.message || '이 브라우저에서는 소리를 합성할 수 없어요.', { type: 'error', duration: 2600 });
-    return;
   }
-  renderRewards();
-  if (engine.current) toast(`${info.emoji} ${info.name} 재생 중`, { duration: 1800 });
 }
 
 function stopNoise() {
@@ -1765,7 +1913,7 @@ function openRewardsDialog() {
 }
 
 // ---------------------------------------------------------------------------
-// Notes export — markdown note & study certificate image card (Canvas PNG)
+// Notes export — one-click certificate image (Canvas PNG) & markdown notebook
 // ---------------------------------------------------------------------------
 function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
@@ -1779,206 +1927,446 @@ function downloadBlob(blob, filename) {
 }
 
 function sortedNotes(video) {
-  return [...(video.notes || [])].sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
+  return [...(video?.notes || [])].sort((a, b) => a.time - b.time || a.createdAt - b.createdAt);
 }
 
 function buildNotesMarkdown(video) {
-  const notes = sortedNotes(video);
-  const lines = [];
-  lines.push(`# ${video.title || video.id}`);
-  if (video.author) lines.push('', `- 채널: ${video.author}`);
-  lines.push(`- 영상 링크: https://www.youtube.com/watch?v=${video.id}`);
-  if (video.duration > 0) lines.push(`- 영상 길이: ${formatTime(video.duration)}`);
-  lines.push(`- 내보낸 날짜: ${localDateKey()}`);
-  lines.push('', `## 타임스탬프 메모 (${notes.length})`, '');
-  if (!notes.length) lines.push('_아직 메모가 없어요._');
-  for (const note of notes) {
-    const text = String(note.text || '').replace(/\n/g, '\n  ');
-    lines.push(
-      `- **[${formatTime(note.time)}](https://www.youtube.com/watch?v=${video.id}&t=${Math.max(0, Math.floor(note.time))}s)** — ${text}`
-    );
-  }
-  lines.push(
-    '',
-    '---',
-    '',
-    `No Distraction · 되찾은 시간 ${formatSavedTime(data.rewards.savedSec)} · 집중 포인트 ${data.rewards.lifetimePoints || 0}P · 연속 ${data.rewards.streak || 0}일`
-  );
-  return lines.join('\n');
+  if (!video) return '';
+  return buildVideoMarkdown(video, { rewards: data.rewards, date: new Date() });
 }
 
-function exportNotesMarkdown() {
-  const video = currentVideo();
-  if (!video) return;
-  const md = buildNotesMarkdown(video);
-  downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `no-distraction-notes-${video.id}.md`);
-  toast('타임스탬프 메모를 마크다운(.md)으로 내보냈어요.', { type: 'success', duration: 2600 });
+async function copyTextToClipboard(text) {
+  const value = String(text ?? '');
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(value);
+      return true;
+    }
+  } catch (error) {
+    /* fall through to execCommand */
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = value;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.top = '-1000px';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.focus();
+    area.select();
+    area.setSelectionRange(0, value.length);
+    const ok = document.execCommand('copy');
+    area.remove();
+    return ok;
+  } catch (error) {
+    return false;
+  }
 }
 
-function wrapCanvasLines(ctx, text, maxWidth, maxLines) {
-  const source = String(text || '').replace(/\r/g, '');
-  const out = [];
-  let truncated = false;
-  const paragraphs = source.split('\n');
-  for (const para of paragraphs) {
-    let line = '';
-    for (const ch of Array.from(para)) {
-      const next = line + ch;
-      if (ctx.measureText(next).width > maxWidth && line) {
-        out.push(line);
-        line = ch;
-        if (out.length >= maxLines) {
-          truncated = true;
-          break;
-        }
-      } else {
-        line = next;
-      }
-    }
-    if (truncated) break;
-    out.push(line);
-    if (out.length >= maxLines) {
-      truncated = true;
-      break;
-    }
+function dataUrlToBlob(dataUrl) {
+  const parts = String(dataUrl).split(',');
+  const meta = parts[0] || '';
+  const mime = (/data:([^;]+)/.exec(meta) || [])[1] || 'image/png';
+  const binary = atob(parts[1] || '');
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+  return new Blob([bytes], { type: mime });
+}
+
+function certFormat() {
+  return CERT_FORMATS[data.settings.certFormat] ? data.settings.certFormat : 'story';
+}
+
+function certificateStatsFor(video) {
+  const todayKey = localDateKey();
+  const todaySec = Number(data.rewards.daily?.[todayKey]?.savedSec) || 0;
+  const todayMin = todaySec > 0 ? Math.max(1, Math.round(todaySec / 60)) : 0;
+  const videoMin =
+    video?.duration > 0
+      ? Math.max(1, Math.round(video.duration / 60))
+      : sessionWatchSec > 0
+      ? Math.max(1, Math.round(sessionWatchSec / 60))
+      : 1;
+  const streak = Math.max(1, Number(data.rewards.streak) || 0);
+  return {
+    bigMin: todayMin > 0 ? todayMin : videoMin,
+    bigLabel: todayMin > 0 ? '오늘 지켜낸 시간' : '이 영상에서 지켜낸 시간',
+    headline: certificateHeadline({ todayMin, streak, fallbackMin: videoMin }),
+    streak,
+    savedSec: data.rewards.savedSec || 0,
+    points: data.rewards.lifetimePoints || 0,
+    title: titleName(data.rewards.activeTitle),
+  };
+}
+
+function buildCertState(video, format) {
+  const fmt = CERT_FORMATS[format] || CERT_FORMATS.story;
+  const canvas = buildCertificate({
+    video,
+    notes: sortedNotes(video),
+    theme: data.settings.theme || 'sketch',
+    format: fmt.id,
+    date: new Date(),
+    stats: certificateStatsFor(video),
+  });
+  let dataUrl = '';
+  try {
+    dataUrl = canvas.toDataURL('image/png');
+  } catch (error) {
+    dataUrl = '';
   }
-  if (out.length > maxLines) {
-    out.length = maxLines;
-    truncated = true;
+  const blob = dataUrl ? dataUrlToBlob(dataUrl) : null;
+  certState = {
+    videoId: video.id,
+    format: fmt.id,
+    canvas,
+    dataUrl,
+    blob,
+    filename: `no-distraction-${fmt.id}-${video.id}.png`,
+  };
+  return certState;
+}
+
+function updateCertDialog(video, format) {
+  const st = buildCertState(video, format);
+  const fmt = CERT_FORMATS[format] || CERT_FORMATS.story;
+  if (els.certPreviewImg) els.certPreviewImg.src = st.dataUrl;
+  if (els.certFormatSeg) updateSegActive(els.certFormatSeg, 'certFormat', fmt.id);
+  if (els.certPreviewNote) {
+    const themeLabel = THEME_LABEL[data.settings.theme] || '스케치';
+    const noteCount = sortedNotes(video).length;
+    els.certPreviewNote.textContent = `${fmt.name} (${fmt.w}×${fmt.h}) · ${themeLabel} 테마 · 타임스탬프 메모 ${noteCount}개 발췌`;
   }
-  if (truncated && out.length) {
-    const last = out[out.length - 1];
-    out[out.length - 1] = `${last.slice(0, Math.max(1, last.length - 1))}…`;
+  if (els.certShareBtn) {
+    const shareable = typeof navigator.share === 'function' && typeof File === 'function';
+    els.certShareBtn.hidden = !shareable;
   }
-  return out;
+}
+
+function canShareCertFiles() {
+  if (!certState.blob || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function' || typeof File !== 'function') {
+    return false;
+  }
+  try {
+    const file = new File([certState.blob], certState.filename, { type: 'image/png' });
+    return Boolean(navigator.canShare({ files: [file] }));
+  } catch (error) {
+    return false;
+  }
+}
+
+/** Returns true when the native share sheet opened (or the user closed it). */
+async function shareCertificateBlob() {
+  if (!certState.blob) return false;
+  let file = null;
+  try {
+    file = new File([certState.blob], certState.filename, { type: 'image/png' });
+  } catch (error) {
+    file = null;
+  }
+  if (!file || typeof navigator.share !== 'function' || typeof navigator.canShare !== 'function') return false;
+  let canShare = false;
+  try {
+    canShare = Boolean(navigator.canShare({ files: [file] }));
+  } catch (error) {
+    canShare = false;
+  }
+  if (!canShare) return false;
+  try {
+    await navigator.share({
+      files: [file],
+      title: 'No Distraction 학습 인증',
+      text: '오늘도 No Distraction으로 집중 공부했어요.',
+    });
+    toast('공유 시트를 열었어요.', { type: 'success', duration: 2200 });
+    return true;
+  } catch (error) {
+    if (error && error.name === 'AbortError') return true; // the user closed the sheet
+    return false;
+  }
+}
+
+async function deliverCurrentCert({ preferShare = false } = {}) {
+  if (!certState.blob) {
+    toast('인증 이미지를 만들지 못했어요.', { type: 'error', duration: 2400 });
+    return;
+  }
+  // One-click flow on mobile prefers the native share sheet (save to Photos /
+  // Instagram / KakaoTalk) when file sharing is supported; everything else —
+  // and the explicit "PNG로 저장" button — downloads the PNG directly.
+  if (preferShare && canShareCertFiles()) {
+    const shared = await shareCertificateBlob();
+    if (shared) return;
+  }
+  downloadBlob(certState.blob, certState.filename);
+  const fmt = CERT_FORMATS[certState.format] || CERT_FORMATS.story;
+  toast(`인증 이미지(${fmt.name})를 PNG로 저장했어요.`, { type: 'success', duration: 2600 });
+}
+
+function openCertificatePreview(videoOrId, { deliver = true, preferShare = true } = {}) {
+  const video = typeof videoOrId === 'string' ? getVideo(videoOrId) : videoOrId;
+  if (!video) {
+    toast('인증 이미지를 만들 영상이 없어요.', { type: 'warn', duration: 2400 });
+    return;
+  }
+  const format = certState.videoId === video.id && CERT_FORMATS[certState.format] ? certState.format : certFormat();
+  updateCertDialog(video, format);
+  if (els.dlgCert && !els.dlgCert.open) els.dlgCert.showModal();
+  if (deliver) deliverCurrentCert({ preferShare });
 }
 
 function exportNotesCard() {
   const video = currentVideo();
   if (!video) return;
+  openCertificatePreview(video, { deliver: true });
+}
+
+async function exportVideoMarkdown(videoId) {
+  const video = getVideo(videoId);
+  if (!video) return false;
+  const md = buildVideoMarkdown(video, { rewards: data.rewards, date: new Date() });
+  const copied = await copyTextToClipboard(md);
+  downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `no-distraction-notes-${video.id}.md`);
+  toast(copied ? '마크다운 노트를 복사하고 .md 파일로 저장했어요.' : '마크다운(.md) 노트를 저장했어요.', {
+    type: 'success',
+    duration: 2600,
+  });
+  return true;
+}
+
+function exportNotesMarkdown() {
+  const video = currentVideo();
+  if (!video) return;
+  exportVideoMarkdown(video.id);
+}
+
+// ---------------------------------------------------------------------------
+// Study archive (기록 tab): heatmap, session history, per-video notes & bulk export
+// ---------------------------------------------------------------------------
+function archiveVideoList() {
+  const query = arFilter.query.trim().toLowerCase();
+  return data.videos
+    .filter((v) => (v.notes?.length || 0) > 0 || (v.lastWatchedAt || 0) > 0 || v.status === 'done')
+    .filter((v) => {
+      if (!query) return true;
+      const haystack = [v.title, v.author, ...(v.tags || []), ...(v.notes || []).map((n) => n.text)]
+        .join(' ')
+        .toLowerCase();
+      return haystack.includes(query);
+    })
+    .filter((v) => !arFilter.tag || (v.tags || []).includes(arFilter.tag))
+    .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+function sessionWhenLabel(timestamp) {
+  if (!timestamp) return '';
+  const date = new Date(timestamp);
+  const now = new Date();
+  const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diffDays = Math.round((startOfDay(now) - startOfDay(date)) / 86400000);
+  const hh = String(date.getHours()).padStart(2, '0');
+  const mm = String(date.getMinutes()).padStart(2, '0');
+  if (diffDays <= 0) return `오늘 ${hh}:${mm}`;
+  if (diffDays === 1) return `어제 ${hh}:${mm}`;
+  return `${date.getMonth() + 1}.${date.getDate()}. ${hh}:${mm}`;
+}
+
+function archiveCardHtml(video) {
   const notes = sortedNotes(video);
-  if (!notes.length) {
-    toast('먼저 타임스탬프 메모를 남겨 주세요.', { type: 'warn', duration: 2400 });
+  const title = video.title || `YouTube 영상 ${video.id}`;
+  const metaParts = [];
+  if (video.author) metaParts.push(video.author);
+  if (video.lastWatchedAt) metaParts.push(formatRelativeDate(video.lastWatchedAt));
+  metaParts.push(`메모 ${notes.length}개`);
+  if (video.duration > 0) metaParts.push(`길이 ${formatTime(video.duration)}`);
+  if (video.status === 'done') metaParts.push('완료');
+  const previewNotes = notes.slice(0, 3);
+  const moreCount = notes.length - previewNotes.length;
+  return `<article class="ar-video-card" data-ar-video="${esc(video.id)}">
+    <div class="ar-video-head">
+      <label class="ar-check"><input type="checkbox" data-ar-select="${esc(video.id)}" ${
+    arSelected.has(video.id) ? 'checked' : ''
+  } aria-label="${esc(title)} 선택"></label>
+      <div class="ar-video-titlewrap">
+        <button type="button" class="ar-video-title" data-ar-open="${esc(video.id)}">${esc(title)}</button>
+        <p class="ar-video-meta">${esc(metaParts.join(' · '))}</p>
+      </div>
+    </div>
+    ${
+      video.tags?.length
+        ? `<div class="ar-video-tags">${video.tags.map((t) => `<span class="ar-tag">#${esc(t)}</span>`).join('')}</div>`
+        : ''
+    }
+    ${
+      previewNotes.length
+        ? `<ul class="ar-note-list">${previewNotes
+            .map(
+              (n) => `<li class="ar-note-row"><button type="button" class="ar-note-jump" data-ar-note="${esc(
+                video.id
+              )}" data-time="${Math.max(0, Math.floor(n.time))}" aria-label="${formatTime(n.time)}로 이동">${formatStamp(
+                n.time
+              )}</button><span class="ar-note-text">${esc(n.text)}</span></li>`
+            )
+            .join('')}</ul>${moreCount > 0 ? `<p class="ar-note-more">외 ${moreCount}개 메모 더</p>` : ''}`
+        : `<p class="ar-note-more">아직 타임스탬프 메모가 없어요.</p>`
+    }
+    <div class="ar-video-actions">
+      <button type="button" class="mini-btn" data-ar-open="${esc(video.id)}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-play"></use></svg>다시보기</button>
+      <button type="button" class="mini-btn" data-ar-cert="${esc(video.id)}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-card"></use></svg>인증 이미지</button>
+      <button type="button" class="mini-btn" data-ar-md="${esc(video.id)}"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-clipboard"></use></svg>MD 복사·저장</button>
+    </div>
+  </article>`;
+}
+
+function updateArchiveBulkUI() {
+  const ids = new Set(archiveVideoList().map((v) => v.id));
+  for (const id of [...arSelected]) {
+    if (!getVideo(id)) arSelected.delete(id);
+  }
+  if (els.arExportSelected) {
+    els.arExportSelected.disabled = arSelected.size === 0;
+    els.arExportSelected.textContent = `선택 내보내기 (${arSelected.size})`;
+  }
+  if (els.arSelectAll) {
+    const allSelected = ids.size > 0 && [...ids].every((id) => arSelected.has(id));
+    els.arSelectAll.textContent = allSelected ? '선택 해제' : '전체 선택';
+  }
+}
+
+function renderArchive() {
+  if (!els.viewArchive) return;
+  const totals = archiveTotals(data);
+  if (els.arStatSaved) els.arStatSaved.textContent = formatSavedTime(totals.savedSec);
+  if (els.arStatSavedSub) els.arStatSavedSub.textContent = `누적 시청 ${formatSavedTime(totals.watchSec)}`;
+  if (els.arStatNotes) els.arStatNotes.textContent = `${totals.notes}개`;
+  if (els.arStatNotesSub) els.arStatNotesSub.textContent = `메모한 영상 ${totals.videosWithNotes}편`;
+  if (els.arStatSessions) els.arStatSessions.textContent = `${totals.completions}편 · ${totals.pomodoros}회`;
+  if (els.arStatSessionsSub) els.arStatSessionsSub.textContent = `세션 ${totals.sessions}개`;
+  if (els.arStatStreak) els.arStatStreak.textContent = `${totals.streak}일`;
+  if (els.arStatStreakSub) els.arStatStreakSub.textContent = `최고 ${totals.bestStreak}일 · ${totals.points}P`;
+
+  // Heatmap
+  const heat = heatmapData(data.rewards, new Date(), 13);
+  if (els.arHeatSummary) els.arHeatSummary.textContent = `최근 13주 · 활동 ${heat.activeDays}일`;
+  if (els.arHeatMonths) {
+    els.arHeatMonths.innerHTML = heat.monthLabels
+      .map((l) => `<span style="grid-column:${l.col + 1}">${esc(l.label)}</span>`)
+      .join('');
+  }
+  if (els.arHeatmap) {
+    els.arHeatmap.innerHTML = heat.cells
+      .map((c) => {
+        const label = c.future
+          ? ''
+          : `${c.key} · ${c.minutes}분 지킴${c.notes ? ` · 메모 ${c.notes}` : ''}${c.completions ? ` · 완주 ${c.completions}` : ''}${
+              c.pomodoros ? ` · 포모도로 ${c.pomodoros}` : ''
+            }`;
+        return `<span class="ar-heat-cell lv-${c.level >= 0 ? c.level : 0} ${c.future ? 'is-future' : ''} ${
+          c.isToday ? 'is-today' : ''
+        }" title="${esc(label)}" aria-label="${esc(label)}"></span>`;
+      })
+      .join('');
+  }
+
+  // Session history
+  const sessions = Array.isArray(data.sessions) ? data.sessions : [];
+  if (els.arSessionCount) els.arSessionCount.textContent = String(sessions.length);
+  if (els.arSessionsEmpty) els.arSessionsEmpty.hidden = sessions.length > 0;
+  if (els.arSessions) {
+    els.arSessions.innerHTML = sessions
+      .slice(0, 30)
+      .map(
+        (s) => `<li class="ar-session-item">
+          <span class="ar-session-icon" aria-hidden="true">${s.kind === 'video' ? '🎬' : '⏱️'}</span>
+          <div class="ar-session-info">
+            <strong>${esc(s.title || (s.kind === 'video' ? '영상 완주' : '집중 완주'))}</strong>
+            <small>${esc(sessionWhenLabel(s.at))} · ${Math.max(1, Math.round(s.minutes || 0))}분 · +${s.points || 0}P</small>
+          </div>
+          ${
+            s.videoId && getVideo(s.videoId)
+              ? `<button type="button" class="mini-btn" data-ar-note="${esc(s.videoId)}" data-time="0">다시보기</button>`
+              : ''
+          }
+        </li>`
+      )
+      .join('');
+  }
+  if (els.arSessionsMore) {
+    if (sessions.length > 30) {
+      els.arSessionsMore.hidden = false;
+      els.arSessionsMore.textContent = `최근 30개 표시 · 전체 ${sessions.length}개 세션이 기록되어 있어요.`;
+    } else {
+      els.arSessionsMore.hidden = true;
+    }
+  }
+
+  // Tag chips (from every archive video, ignoring the current tag filter)
+  if (els.arTags) {
+    const base = data.videos.filter(
+      (v) => (v.notes?.length || 0) > 0 || (v.lastWatchedAt || 0) > 0 || v.status === 'done'
+    );
+    const tagSet = new Set();
+    base.forEach((v) => (v.tags || []).forEach((t) => tagSet.add(t)));
+    const tags = [...tagSet].slice(0, 12);
+    els.arTags.hidden = tags.length === 0;
+    els.arTags.innerHTML = tags.length
+      ? [`<button type="button" class="chip-btn chip-btn-sm ${arFilter.tag ? '' : 'active'}" data-ar-tag="__all__">전체</button>`]
+          .concat(
+            tags.map(
+              (t) =>
+                `<button type="button" class="chip-btn chip-btn-sm ${arFilter.tag === t ? 'active' : ''}" data-ar-tag="${esc(
+                  t
+                )}">#${esc(t)}</button>`
+            )
+          )
+          .join('')
+      : '';
+  }
+
+  // Video notes list
+  const list = archiveVideoList();
+  if (els.arVideoCount) els.arVideoCount.textContent = String(list.length);
+  if (els.arVideos) els.arVideos.innerHTML = list.map(archiveCardHtml).join('');
+  if (els.arEmpty) {
+    const hasAny = data.videos.some(
+      (v) => (v.notes?.length || 0) > 0 || (v.lastWatchedAt || 0) > 0 || v.status === 'done'
+    );
+    els.arEmpty.hidden = list.length > 0;
+    if (!list.length && hasAny) {
+      const h = els.arEmpty.querySelector('h3');
+      const p = els.arEmpty.querySelector('p');
+      if (h) h.textContent = '검색 결과가 없어요';
+      if (p) p.textContent = '다른 검색어를 입력하거나 태그 필터를 해제해 보세요.';
+    } else if (!list.length) {
+      const h = els.arEmpty.querySelector('h3');
+      const p = els.arEmpty.querySelector('p');
+      if (h) h.textContent = '아직 쌓인 공부 기록이 없어요';
+      if (p) p.textContent = '영상을 끝까지 보거나 집중 타이머를 완주하고 타임스탬프 메모를 남기면, 여기에 학습 노트와 히트맵이 차곡차곡 쌓여요.';
+    }
+  }
+  updateArchiveBulkUI();
+}
+
+async function exportArchiveMarkdown(videos, { title, filename, copy = false } = {}) {
+  const list = (videos || []).filter(Boolean);
+  if (!list.length) {
+    toast('내보낼 영상 노트가 없어요.', { type: 'warn', duration: 2400 });
     return;
   }
-  const W = 1080;
-  const H = 1350;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    toast('이 브라우저에서는 이미지 카드를 만들 수 없어요.', { type: 'error', duration: 2400 });
+  const md = buildArchiveMarkdown(list, { rewards: data.rewards, date: new Date(), title: title || '내 공부 아카이브' });
+  const stamp = formatDateCompact();
+  const name = filename || `no-distraction-archive-${stamp}.md`;
+  if (copy) {
+    const copied = await copyTextToClipboard(md);
+    toast(copied ? `전체 마크다운(${list.length}편)을 복사했어요.` : '클립보드에 복사하지 못했어요.', {
+      type: copied ? 'success' : 'warn',
+      duration: 2600,
+    });
     return;
   }
-  const font = (weight, size) =>
-    `${weight} ${size}px "Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif`;
-
-  // paper + ink frame + ink header band, light grey footer band (monochrome sketch)
-  ctx.fillStyle = '#ffffff';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#111111';
-  ctx.lineWidth = 10;
-  ctx.strokeRect(34, 34, W - 68, H - 68);
-  ctx.fillStyle = '#111111';
-  ctx.fillRect(39, 39, W - 78, 152);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = font(800, 54);
-  ctx.fillText('NO DISTRACTION', 78, 112);
-  ctx.font = font(700, 30);
-  ctx.fillText('집중 학습 인증 카드', 78, 156);
-
-  ctx.fillStyle = '#111111';
-  ctx.font = font(800, 50);
-  const titleLines = wrapCanvasLines(ctx, video.title || video.id, W - 156, 2);
-  let y = 282;
-  for (const line of titleLines) {
-    ctx.fillText(line, 78, y);
-    y += 64;
-  }
-  ctx.font = font(600, 30);
-  ctx.fillStyle = '#4c4c4c';
-  const meta = [
-    video.author || '',
-    video.duration > 0 ? `길이 ${formatTime(video.duration)}` : '',
-    localDateKey(),
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  ctx.fillText(meta, 78, y + 4);
-  y += 56;
-  ctx.strokeStyle = '#111111';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(78, y);
-  ctx.lineTo(W - 78, y);
-  ctx.stroke();
-  y += 70;
-
-  const footerTop = H - 214;
-  const maxItems = 8;
-  for (let i = 0; i < notes.length && i < maxItems; i += 1) {
-    const note = notes[i];
-    if (y > footerTop - 80) break;
-    ctx.font = font(800, 34);
-    ctx.fillStyle = '#111111';
-    ctx.fillText(formatTime(note.time), 78, y);
-    ctx.font = font(600, 33);
-    const lines = wrapCanvasLines(ctx, note.text, W - 78 - 78 - 200, 2);
-    let ly = y;
-    for (const line of lines) {
-      ctx.fillText(line, 78 + 186, ly);
-      ly += 46;
-    }
-    y = ly + 26;
-  }
-  if (notes.length > maxItems) {
-    ctx.font = font(600, 28);
-    ctx.fillStyle = '#4c4c4c';
-    ctx.fillText(`외 ${notes.length - maxItems}개 메모`, 78, Math.min(y, footerTop - 26));
-  }
-
-  ctx.fillStyle = '#f3f4f6';
-  ctx.fillRect(39, footerTop, W - 78, H - 39 - footerTop);
-  ctx.strokeStyle = '#111111';
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(39, footerTop);
-  ctx.lineTo(W - 39, footerTop);
-  ctx.stroke();
-  ctx.fillStyle = '#111111';
-  ctx.font = font(800, 38);
-  ctx.fillText(`되찾은 시간 ${formatSavedTime(data.rewards.savedSec)}`, 78, footerTop + 76);
-  ctx.font = font(700, 30);
-  const tName = titleName(data.rewards.activeTitle);
-  ctx.fillText(
-    `집중 포인트 ${data.rewards.lifetimePoints || 0}P · 연속 ${data.rewards.streak || 0}일${tName ? ` · 칭호 ${tName}` : ''}`,
-    78,
-    footerTop + 132
-  );
-
-  const filename = `no-distraction-card-${video.id}.png`;
-  const deliver = (blob) => {
-    if (!blob) {
-      toast('이미지 카드를 만들지 못했어요.', { type: 'error', duration: 2400 });
-      return;
-    }
-    downloadBlob(blob, filename);
-    toast('학습 인증 카드(PNG)를 내려받았어요.', { type: 'success', duration: 2600 });
-  };
-  if (typeof canvas.toBlob === 'function') {
-    canvas.toBlob(deliver, 'image/png');
-  } else {
-    try {
-      const dataUrl = canvas.toDataURL('image/png');
-      const bin = atob(dataUrl.split(',')[1]);
-      const bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
-      deliver(new Blob([bytes], { type: 'image/png' }));
-    } catch (error) {
-      deliver(null);
-    }
-  }
+  downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), name);
+  toast(`마크다운 노트 ${list.length}편을 .md 파일로 저장했어요.`, { type: 'success', duration: 2600 });
 }
 
 // ---------------------------------------------------------------------------
@@ -4054,9 +4442,147 @@ function wireEvents() {
     });
   }
 
-  // Notes export (PNG card / markdown)
+  // Notes export (one-click certificate image / markdown notebook)
   if (els.notesCardBtn) els.notesCardBtn.addEventListener('click', exportNotesCard);
   if (els.notesMdBtn) els.notesMdBtn.addEventListener('click', exportNotesMarkdown);
+  if (els.certFormatSeg) {
+    els.certFormatSeg.addEventListener('click', (event) => {
+      const button = event.target.closest('.seg-btn[data-cert-format]');
+      if (!button) return;
+      const format = button.dataset.certFormat;
+      data.settings.certFormat = CERT_FORMATS[format] ? format : 'story';
+      persistNow();
+      const video = getVideo(certState.videoId) || currentVideo();
+      if (video) updateCertDialog(video, data.settings.certFormat);
+    });
+  }
+  if (els.certDownloadBtn) {
+    els.certDownloadBtn.addEventListener('click', () => deliverCurrentCert({ preferShare: false }));
+  }
+  if (els.certShareBtn) {
+    els.certShareBtn.addEventListener('click', () => deliverCurrentCert({ preferShare: true }));
+  }
+  if (els.dlgCert) {
+    els.dlgCert.addEventListener('close', () => {
+      certState = { videoId: null, format: data.settings.certFormat || 'story', canvas: null, dataUrl: '', blob: null, filename: '' };
+    });
+  }
+
+  // Completion celebration overlay
+  if (els.rewardCelebration) {
+    els.rewardCelebration.addEventListener('click', (event) => {
+      if (event.target === els.rewardCelebration || event.target === els.rewardFx) closeRewardCelebration();
+    });
+  }
+  if (els.rcCloseX) els.rcCloseX.addEventListener('click', closeRewardCelebration);
+  if (els.rcCloseBtn) els.rcCloseBtn.addEventListener('click', closeRewardCelebration);
+  if (els.rcArchiveBtn) {
+    els.rcArchiveBtn.addEventListener('click', () => {
+      closeRewardCelebration();
+      switchTab('archive');
+    });
+  }
+  if (els.rcExportBtn) {
+    els.rcExportBtn.addEventListener('click', () => {
+      const video = currentVideo() || (data.lastVideoId ? getVideo(data.lastVideoId) : null);
+      closeRewardCelebration();
+      if (video) {
+        openCertificatePreview(video, { deliver: true });
+      } else {
+        switchTab('archive');
+        toast('기록 탭에서 영상별 메모를 인증 이미지·마크다운으로 내보낼 수 있어요.', {
+          type: 'info',
+          duration: 3000,
+        });
+      }
+    });
+  }
+
+  // Study archive (기록 tab)
+  if (els.arSearch) {
+    const arSearchDebounced = debounce(() => {
+      arFilter.query = els.arSearch.value;
+      renderArchive();
+    }, 140);
+    els.arSearch.addEventListener('input', arSearchDebounced);
+  }
+  if (els.arTags) {
+    els.arTags.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-ar-tag]');
+      if (!button) return;
+      arFilter.tag = button.dataset.arTag === '__all__' ? null : button.dataset.arTag;
+      renderArchive();
+    });
+  }
+  if (els.arSelectAll) {
+    els.arSelectAll.addEventListener('click', () => {
+      const ids = archiveVideoList().map((v) => v.id);
+      const allSelected = ids.length > 0 && ids.every((id) => arSelected.has(id));
+      if (allSelected) ids.forEach((id) => arSelected.delete(id));
+      else ids.forEach((id) => arSelected.add(id));
+      renderArchive();
+    });
+  }
+  if (els.arExportAll) {
+    els.arExportAll.addEventListener('click', () => {
+      const list = data.videos
+        .filter((v) => (v.notes?.length || 0) > 0 || (v.lastWatchedAt || 0) > 0 || v.status === 'done')
+        .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+      exportArchiveMarkdown(list, {
+        title: '내 공부 아카이브',
+        filename: `no-distraction-study-archive-${formatDateCompact()}.md`,
+      });
+    });
+  }
+  if (els.arExportSelected) {
+    els.arExportSelected.addEventListener('click', () => {
+      const list = [...arSelected].map((id) => getVideo(id)).filter(Boolean);
+      exportArchiveMarkdown(list, {
+        title: '내 공부 아카이브 — 선택한 노트',
+        filename: `no-distraction-archive-selected-${list.length}-${formatDateCompact()}.md`,
+      });
+    });
+  }
+  if (els.arCopyAll) {
+    els.arCopyAll.addEventListener('click', () => {
+      const list = archiveVideoList();
+      exportArchiveMarkdown(list, { title: '내 공부 아카이브', copy: true });
+    });
+  }
+  if (els.arVideos) {
+    els.arVideos.addEventListener('click', (event) => {
+      const openBtn = event.target.closest('[data-ar-open]');
+      if (openBtn) {
+        openVideo(openBtn.dataset.arOpen);
+        return;
+      }
+      const noteBtn = event.target.closest('[data-ar-note]');
+      if (noteBtn) {
+        openVideo(noteBtn.dataset.arNote, { startTime: Number(noteBtn.dataset.time) || 0 });
+        return;
+      }
+      const certBtn = event.target.closest('[data-ar-cert]');
+      if (certBtn) {
+        openCertificatePreview(certBtn.dataset.arCert, { deliver: true });
+        return;
+      }
+      const mdBtn = event.target.closest('[data-ar-md]');
+      if (mdBtn) exportVideoMarkdown(mdBtn.dataset.arMd);
+    });
+    els.arVideos.addEventListener('change', (event) => {
+      const box = event.target.closest('[data-ar-select]');
+      if (!box) return;
+      if (box.checked) arSelected.add(box.dataset.arSelect);
+      else arSelected.delete(box.dataset.arSelect);
+      updateArchiveBulkUI();
+    });
+  }
+  if (els.arSessions) {
+    els.arSessions.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-ar-note]');
+      if (button) openVideo(button.dataset.arNote, { startTime: Number(button.dataset.time) || 0 });
+    });
+  }
 
   // Feed (channel RSS)
   if (els.feedForm) {
@@ -4238,6 +4764,13 @@ function wireEvents() {
   // Global keyboard shortcuts
   document.addEventListener('keydown', (event) => {
     if (event.defaultPrevented) return;
+    if (celebrationOpen) {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRewardCelebration();
+      }
+      return;
+    }
     if (document.querySelector('dialog[open]')) return;
     if (isEditableTarget(event.target)) return;
 
@@ -4407,6 +4940,56 @@ function cacheElements() {
     notesCount: 'notes-count',
     notesEmpty: 'notes-empty',
 
+    dlgCert: 'dlg-cert',
+    certFormatSeg: 'cert-format-seg',
+    certPreviewImg: 'cert-preview-img',
+    certPreviewNote: 'cert-preview-note',
+    certDownloadBtn: 'cert-download-btn',
+    certShareBtn: 'cert-share-btn',
+
+    rewardCelebration: 'reward-celebration',
+    rewardFx: 'reward-fx',
+    rcEyebrow: 'rc-eyebrow',
+    rcMedalText: 'rc-medal-text',
+    rcTodayMin: 'rc-today-min',
+    rcStreak: 'rc-streak',
+    rcSession: 'rc-session',
+    rcStatSession: 'rc-stat-session',
+    rcStatToday: 'rc-stat-today',
+    rcStatStreak: 'rc-stat-streak',
+    rcStatTotal: 'rc-stat-total',
+    rcRewards: 'rc-rewards',
+    rcExportBtn: 'rc-export-btn',
+    rcArchiveBtn: 'rc-archive-btn',
+    rcCloseBtn: 'rc-close-btn',
+    rcCloseX: 'rc-close-x',
+
+    viewArchive: 'view-archive',
+    arStatSaved: 'ar-stat-saved',
+    arStatSavedSub: 'ar-stat-saved-sub',
+    arStatNotes: 'ar-stat-notes',
+    arStatNotesSub: 'ar-stat-notes-sub',
+    arStatSessions: 'ar-stat-sessions',
+    arStatSessionsSub: 'ar-stat-sessions-sub',
+    arStatStreak: 'ar-stat-streak',
+    arStatStreakSub: 'ar-stat-streak-sub',
+    arHeatSummary: 'ar-heat-summary',
+    arHeatMonths: 'ar-heat-months',
+    arHeatmap: 'ar-heatmap',
+    arSessionCount: 'ar-session-count',
+    arSessions: 'ar-sessions',
+    arSessionsEmpty: 'ar-sessions-empty',
+    arSessionsMore: 'ar-sessions-more',
+    arSearch: 'ar-search',
+    arSelectAll: 'ar-select-all',
+    arTags: 'ar-tags',
+    arExportAll: 'ar-export-all',
+    arExportSelected: 'ar-export-selected',
+    arCopyAll: 'ar-copy-all',
+    arVideoCount: 'ar-video-count',
+    arVideos: 'ar-videos',
+    arEmpty: 'ar-empty',
+
     viewLibrary: 'view-library',
     librarySummary: 'library-summary',
     folderManageBtn: 'folder-manage-btn',
@@ -4550,6 +5133,7 @@ function init() {
   evaluateRewards(data.rewards);
   renderRecent();
   renderLibrary();
+  renderArchive();
   renderRewards();
   renderFeed();
   renderSettings();

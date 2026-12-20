@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.3.0';
+export const APP_VERSION = '1.4.0';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -18,6 +18,7 @@ export const BREAK_OPTIONS = [5, 10];
 export const LENGTH_OPTIONS = ['any', 'short', 'medium', 'long'];
 export const ORDER_OPTIONS = ['relevance', 'viewCount', 'date'];
 export const THEMES = ['dark', 'light', 'sketch'];
+export const CERT_FORMATS_STORED = ['story', 'feed', 'square'];
 
 export function defaultSettings() {
   return {
@@ -29,6 +30,7 @@ export function defaultSettings() {
     focusMin: 25,
     breakMin: 5,
     soundEnabled: true,
+    certFormat: 'story',
     apiKey: '',
     searchProxyUrl: '',
     search: {
@@ -70,9 +72,39 @@ export function createDefaultState() {
     folders: [],
     rewards: defaultRewards(),
     feed: defaultFeed(),
+    sessions: [],
     lastVideoId: null,
     updatedAt: Date.now(),
   };
+}
+
+/** Completed study sessions: video completions and focus-timer runs. */
+export function sanitizeSessions(raw) {
+  const out = [];
+  const seen = new Set();
+  for (const item of Array.isArray(raw) ? raw : []) {
+    if (!item || typeof item !== 'object') continue;
+    let id = asString(item.id, 60) || uid('ses');
+    if (seen.has(id)) id = uid('ses');
+    const at = Math.round(asNumber(item.at, 0));
+    if (!at) continue;
+    seen.add(id);
+    const kind = item.kind === 'video' ? 'video' : 'focus';
+    const sec = toNonNegInt(item.sec, 86400);
+    out.push({
+      id,
+      kind,
+      at,
+      dateKey: /^\d{4}-\d{2}-\d{2}$/.test(item.dateKey) ? item.dateKey : '',
+      sec,
+      minutes: clamp(Math.round(asNumber(item.minutes, Math.round(sec / 60))), 0, 1440),
+      videoId: isValidVideoId(asString(item.videoId, 20).trim()) ? asString(item.videoId, 20).trim() : null,
+      title: asString(item.title, 160).trim(),
+      points: toNonNegInt(item.points, 10000),
+    });
+  }
+  out.sort((a, b) => b.at - a.at);
+  return out.slice(0, 500);
 }
 
 function asString(value, max = 500) {
@@ -104,6 +136,7 @@ export function sanitizeSettings(raw) {
     focusMin: clamp(Math.round(asNumber(raw.focusMin, defaults.focusMin)), 1, 180),
     breakMin: clamp(Math.round(asNumber(raw.breakMin, defaults.breakMin)), 1, 60),
     soundEnabled: raw.soundEnabled !== false,
+    certFormat: CERT_FORMATS_STORED.includes(raw.certFormat) ? raw.certFormat : 'story',
     apiKey: asString(raw.apiKey, 200).trim(),
     searchProxyUrl: sanitizeProxyUrl(raw.searchProxyUrl),
     search: {
@@ -345,6 +378,7 @@ export function normalizeState(raw) {
     folders,
     rewards: sanitizeRewards(raw.rewards),
     feed: sanitizeFeed(raw.feed),
+    sessions: sanitizeSessions(raw.sessions),
     lastVideoId,
     updatedAt: asNumber(raw.updatedAt, Date.now()),
   };
@@ -397,6 +431,7 @@ export function buildExport(state) {
       folders: state.folders,
       rewards: state.rewards,
       feed: state.feed,
+      sessions: state.sessions || [],
     },
   };
   return JSON.stringify(payload, null, 2);
@@ -479,6 +514,16 @@ export function applyImport(current, imported, mode = 'merge') {
   for (const channel of imported.feed?.channels || []) {
     if (!currentFeedIds.has(channel.channelId)) merged.feed.channels.push(channel);
   }
+
+  const sessionIds = new Set((merged.sessions || []).map((s) => s.id));
+  for (const session of imported.sessions || []) {
+    if (!sessionIds.has(session.id)) {
+      merged.sessions.push(session);
+      sessionIds.add(session.id);
+    }
+  }
+  merged.sessions.sort((a, b) => b.at - a.at);
+  merged.sessions = merged.sessions.slice(0, 500);
 
   merged.settings.apiKey = currentKey;
   return normalizeState(merged);

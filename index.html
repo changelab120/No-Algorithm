@@ -52,6 +52,11 @@
     <symbol id="i-library" viewBox="0 0 24 24">
       <path d="M6 4h12a1 1 0 0 1 1 1v15l-7-4-7 4V5a1 1 0 0 1 1-1Z"/>
     </symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24">
+      <path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3Z"/>
+      <path d="M5 17a3 3 0 0 1 3-3h11"/>
+      <path d="M9.5 13V9.8M12.5 13V7.6M15.5 13v-2.2"/>
+    </symbol>
     <symbol id="i-search" viewBox="0 0 24 24">
       <circle cx="11" cy="11" r="7"/>
       <path d="m20 20-3.6-3.6"/>
@@ -471,8 +476,8 @@
             <div class="card-head">
               <h3>타임스탬프 메모 <span id="notes-count" class="count-badge">0</span></h3>
               <div class="notes-export">
-                <button type="button" class="mini-btn" id="notes-card-btn" title="학습 인증 이미지 카드(PNG)로 저장"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-card"></use></svg>인증 카드</button>
-                <button type="button" class="mini-btn" id="notes-md-btn" title="마크다운(.md)으로 내보내기"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-download"></use></svg>MD</button>
+                <button type="button" class="mini-btn" id="notes-card-btn" title="인스타 스토리·카톡 공유용 인증 이미지 만들기 (PNG)"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-card"></use></svg>인증 이미지 저장</button>
+                <button type="button" class="mini-btn" id="notes-md-btn" title="마크다운 노트를 복사하고 .md 파일로 저장"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-clipboard"></use></svg>마크다운 복사·저장</button>
               </div>
             </div>
             <form id="note-form" class="note-form">
@@ -572,6 +577,77 @@
           <p id="library-empty-desc">유튜브 링크를 붙여넣거나 공유로 열어 영상을 추가해 보세요.</p>
           <button type="button" class="btn btn-primary btn-sm" id="library-empty-add">링크로 영상 추가</button>
         </div>
+      </section>
+
+      <!-- ============ ARCHIVE (study log) ============ -->
+      <section id="view-archive" class="view" data-view="archive" aria-label="기록" hidden>
+        <div class="view-head">
+          <div>
+            <h1 class="view-title">공부 기록</h1>
+            <p class="view-sub">시청 완주·집중 세션·타임스탬프 메모가 쌓이는 내 학습 아카이브</p>
+          </div>
+        </div>
+
+        <div class="ar-stats" aria-label="학습 요약">
+          <div class="ar-stat"><span class="ar-stat-label">총 지켜낸 시간</span><strong id="ar-stat-saved">0분</strong><small id="ar-stat-saved-sub">누적 시청 0분</small></div>
+          <div class="ar-stat"><span class="ar-stat-label">총 학습 메모</span><strong id="ar-stat-notes">0개</strong><small id="ar-stat-notes-sub">메모한 영상 0편</small></div>
+          <div class="ar-stat"><span class="ar-stat-label">완주 · 집중</span><strong id="ar-stat-sessions">0편 · 0회</strong><small id="ar-stat-sessions-sub">세션 0개</small></div>
+          <div class="ar-stat"><span class="ar-stat-label">연속 기록</span><strong id="ar-stat-streak">0일</strong><small id="ar-stat-streak-sub">최고 0일</small></div>
+        </div>
+
+        <section class="card ar-heat-card" aria-labelledby="ar-heat-title">
+          <div class="card-head">
+            <h3 id="ar-heat-title">공부 히트맵</h3>
+            <span id="ar-heat-summary" class="chip">최근 13주</span>
+          </div>
+          <div class="ar-heat-wrap">
+            <div class="ar-heat-weekdays" aria-hidden="true"><span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div>
+            <div class="ar-heat-main">
+              <div id="ar-heat-months" class="ar-heat-months" aria-hidden="true"></div>
+              <div id="ar-heatmap" class="ar-heatmap" role="img" aria-label="일별 공부 히트맵"></div>
+            </div>
+          </div>
+          <div class="ar-heat-legend" aria-hidden="true">
+            <span>적음</span><i class="ar-heat-cell lv-0"></i><i class="ar-heat-cell lv-1"></i><i class="ar-heat-cell lv-2"></i><i class="ar-heat-cell lv-3"></i><i class="ar-heat-cell lv-4"></i><span>많음</span>
+          </div>
+          <p class="form-hint">색이 진할수록 그날 지켜낸 시간이 길어요 (15분 · 30분 · 1시간 기준).</p>
+        </section>
+
+        <section class="card ar-sessions-card" aria-labelledby="ar-sessions-title">
+          <div class="card-head">
+            <h3 id="ar-sessions-title">집중 세션 이력</h3>
+            <span id="ar-session-count" class="count-badge">0</span>
+          </div>
+          <ul id="ar-sessions" class="ar-sessions"></ul>
+          <p id="ar-sessions-empty" class="empty-inline">아직 완료한 세션이 없어요. 타이머를 완주하거나 영상을 끝까지 보면 여기에 쌓여요.</p>
+          <p id="ar-sessions-more" class="form-hint" hidden></p>
+        </section>
+
+        <section class="ar-notes-section" aria-labelledby="ar-videos-title">
+          <div class="card-head">
+            <h3 id="ar-videos-title">영상별 학습 노트 <span id="ar-video-count" class="count-badge">0</span></h3>
+          </div>
+          <div class="ar-tools">
+            <div class="input-wrap input-sm">
+              <span class="input-icon" aria-hidden="true"><svg class="ic"><use href="#i-search"></use></svg></span>
+              <label for="ar-search" class="sr-only">공부 기록 검색</label>
+              <input id="ar-search" type="search" placeholder="제목, 태그, 메모 검색" autocomplete="off">
+            </div>
+            <button type="button" class="mini-btn" id="ar-select-all">전체 선택</button>
+          </div>
+          <div id="ar-tags" class="chip-row" role="group" aria-label="태그 필터" hidden></div>
+          <div class="ar-bulk">
+            <button type="button" class="btn btn-soft btn-sm" id="ar-export-all"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-download"></use></svg>전체 마크다운</button>
+            <button type="button" class="btn btn-primary btn-sm" id="ar-export-selected" disabled>선택 내보내기 (0)</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="ar-copy-all"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-clipboard"></use></svg>전체 복사</button>
+          </div>
+          <div id="ar-videos" class="ar-videos"></div>
+          <div id="ar-empty" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true"><svg class="ic ic-xl" aria-hidden="true"><use href="#i-archive"></use></svg></span>
+            <h3>아직 쌓인 공부 기록이 없어요</h3>
+            <p>영상을 끝까지 보거나 집중 타이머를 완주하고 타임스탬프 메모를 남기면, 여기에 학습 노트와 히트맵이 차곡차곡 쌓여요.</p>
+          </div>
+        </section>
       </section>
 
       <!-- ============ SEARCH ============ -->
@@ -896,6 +972,9 @@
       <button type="button" class="tab-btn" data-tab="library">
         <svg class="ic" aria-hidden="true"><use href="#i-library"></use></svg><span>보관함</span>
       </button>
+      <button type="button" class="tab-btn" data-tab="archive">
+        <svg class="ic" aria-hidden="true"><use href="#i-archive"></use></svg><span>기록</span>
+      </button>
       <button type="button" class="tab-btn" data-tab="search">
         <svg class="ic" aria-hidden="true"><use href="#i-search"></use></svg><span>검색</span>
       </button>
@@ -1117,6 +1196,30 @@
     </div>
   </dialog>
 
+  <dialog id="dlg-cert" class="sheet cert-sheet" aria-labelledby="dlg-cert-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-cert-title">인증 이미지</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div id="cert-format-seg" class="seg seg-full cert-format-seg" role="tablist" aria-label="인증 이미지 비율">
+        <button type="button" class="seg-btn active" data-cert-format="story" role="tab" aria-selected="true">스토리 9:16</button>
+        <button type="button" class="seg-btn" data-cert-format="feed" role="tab" aria-selected="false">피드 4:5</button>
+        <button type="button" class="seg-btn" data-cert-format="square" role="tab" aria-selected="false">카톡 1:1</button>
+      </div>
+      <div class="cert-preview-wrap">
+        <img id="cert-preview-img" class="cert-preview-img" alt="학습 인증 이미지 미리보기">
+      </div>
+      <p id="cert-preview-note" class="form-hint" role="status"></p>
+      <div class="sheet-actions cert-actions">
+        <button type="button" class="btn btn-soft" id="cert-share-btn"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-share"></use></svg>공유하기</button>
+        <button type="button" class="btn btn-primary btn-grow" id="cert-download-btn"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-download"></use></svg>PNG로 저장</button>
+      </div>
+      <p class="form-hint">인스타 스토리·카톡 공유용으로 만든 이미지예요. 현재 테마와 오늘의 기록이 그대로 담겨요.</p>
+    </div>
+  </dialog>
+
   <dialog id="dlg-confirm" class="sheet sheet-sm" aria-labelledby="confirm-title">
     <div class="sheet-grip" aria-hidden="true"></div>
     <div class="sheet-body confirm-body">
@@ -1142,6 +1245,30 @@
       </div>
     </div>
   </dialog>
+
+  <div id="reward-celebration" class="reward-celebration" role="dialog" aria-modal="true" aria-labelledby="rc-title" aria-describedby="rc-sub" hidden>
+    <canvas id="reward-fx" class="reward-fx" aria-hidden="true"></canvas>
+    <div class="rc-card" role="document">
+      <button type="button" class="icon-btn rc-close-x" id="rc-close-x" aria-label="축하 화면 닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+      <p class="rc-eyebrow" id="rc-eyebrow">영상 완주</p>
+      <div class="rc-medal" aria-hidden="true"><span id="rc-medal-text">35분</span></div>
+      <h2 id="rc-title" class="rc-title">오늘 알고리즘에 뺏길 뻔한 <strong id="rc-today-min">35분</strong>을 지켜냈어요</h2>
+      <p id="rc-sub" class="rc-sub"><strong id="rc-streak">5일</strong> 연속 성공</p>
+      <p class="rc-session" id="rc-session">영상 완주 · 35분</p>
+      <dl class="rc-stats">
+        <div><dt>이번 완주</dt><dd id="rc-stat-session">35분</dd></div>
+        <div><dt>오늘 지킨 시간</dt><dd id="rc-stat-today">35분</dd></div>
+        <div><dt>연속 기록</dt><dd id="rc-stat-streak">5일</dd></div>
+        <div><dt>누적 지켜낸 시간</dt><dd id="rc-stat-total">2시간 10분</dd></div>
+      </dl>
+      <div id="rc-rewards" class="rc-rewards"></div>
+      <div class="rc-actions">
+        <button type="button" class="btn btn-primary btn-sm" id="rc-export-btn">메모 내보내기</button>
+        <button type="button" class="btn btn-soft btn-sm" id="rc-archive-btn">기록 보기</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="rc-close-btn">닫기</button>
+      </div>
+    </div>
+  </div>
 
   <div id="toasts" class="toasts" aria-live="polite" aria-atomic="false"></div>
 

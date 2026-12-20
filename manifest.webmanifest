@@ -52,6 +52,13 @@
   },
   "shortcuts": [
     {
+      "name": "공부 기록 열기",
+      "short_name": "공부 기록",
+      "description": "쌓인 학습 노트·히트맵·세션 이력 보기",
+      "url": "./index.html?tab=archive",
+      "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
       "name": "보관함 열기",
       "short_name": "보관함",
       "description": "저장한 영상과 타임스탬프 메모 보기",
