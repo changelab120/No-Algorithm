@@ -1,10 +1,10 @@
-// No Distraction — localStorage state, sanitization, backup export/import
+// No Algorithm — localStorage state, sanitization, backup export/import
 
 import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.5.0';
+export const APP_VERSION = '1.5.1';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -448,14 +448,14 @@ export function parseImport(text) {
   try {
     raw = JSON.parse(text);
   } catch (error) {
-    throw new Error('JSON 파일을 읽을 수 없어요. No Distraction에서 내보낸 백업 파일인지 확인해 주세요.');
+    throw new Error('JSON 파일을 읽을 수 없어요. No Algorithm에서 내보낸 백업 파일인지 확인해 주세요.');
   }
   if (!raw || typeof raw !== 'object') {
     throw new Error('백업 파일 형식이 올바르지 않아요.');
   }
   const source = raw.app === 'no-distraction' && raw.data ? raw.data : raw;
   if (!source || !Array.isArray(source.videos)) {
-    throw new Error('No Distraction 백업 파일이 아니에요. (영상 목록이 없어요)');
+    throw new Error('No Algorithm 백업 파일이 아니에요. (영상 목록이 없어요)');
   }
   const imported = normalizeState(source);
   imported.settings.apiKey = ''; // never import API keys from a backup file

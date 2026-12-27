@@ -1,4 +1,4 @@
-// No Distraction — YouTube-free feeds: channel RSS (videos.xml) without visiting YouTube,
+// No Algorithm — YouTube-free feeds: channel RSS (videos.xml) without visiting YouTube,
 // channel handle/URL resolution, playlist fallback via Invidious.
 
 import { thumbnailUrl } from './parser.js';

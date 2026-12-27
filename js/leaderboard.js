@@ -1,6 +1,6 @@
-// No Distraction — Hall of Fame data adapter
+// No Algorithm — Hall of Fame data adapter
 //
-// No Distraction is a static site (GitHub Pages has no server or database), so
+// No Algorithm is a static site (GitHub Pages has no server or database), so
 // there is no real cross-user ranking yet. This module keeps the leaderboard
 // behind a tiny adapter interface:
 //

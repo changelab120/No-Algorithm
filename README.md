@@ -1,4 +1,4 @@
-# 📵 No Distraction
+# 📵 No Algorithm
 
 > **보고 싶은 영상만, 집중해서 보기.** · **Only the videos you want, watched with full focus.**
 > 유튜브 알고리즘(홈 추천, 관련 영상, 쇼츠, 댓글, 알림) 없이, 내가 고른 영상 하나에만 집중할 수 있는 모바일 퍼스트 PWA입니다.
@@ -12,6 +12,15 @@
 | 🗂️ **소스 / Source** | 이 폴더 (`index.html` · `css/` · `js/` · `sw.js` · `manifest.webmanifest`) |
 
 빌드 도구(`node`/`npm`)가 필요 없는 **순수 HTML5 + CSS3 + Vanilla JS(ES Modules)** 정적 웹앱이라, 파일을 그대로 정적 호스팅(GitHub Pages 서브패스 `/No-discription/` 포함)에 올리면 바로 동작합니다. 모든 경로는 `./` 상대 경로입니다.
+
+---
+
+## v1.5.1 — 브랜드명 변경: No Algorithm
+
+- ✏️ **브랜드명 교체** — 앱 이름을 **No Distraction → No Algorithm**으로 바꿨습니다. `<title>`·메타·Open Graph·Twitter Card·JSON-LD·헤더·푸터·`manifest.webmanifest`·`offline.html`·9개 언어 UI 문구(i18n)·인증 카드 워터마크/타이틀·마크다운 내보내기 제목·공유 문구·`og-image.png`까지 모두 반영했습니다.
+- 🔒 **기존 데이터 보존** — `localStorage` 키(`no-distraction:v1`, `no-distraction:lang`, `no-distraction:hall:v1`), Service Worker 캐시 접두사, 백업 JSON의 `app: "no-distraction"` 식별자는 기존 사용자의 보관함·노트·리워드·백업 가져오기가 그대로 유지되도록 바꾸지 않았습니다.
+- 🏷️ **내보내기 파일명** — 새로 내려받는 인증 이미지·메모·아카이브·백업 파일은 `no-algorithm-…` 이름으로 저장됩니다.
+- 📦 **버전** — `APP_VERSION = 1.5.1`, Service Worker `v1.5.1`.
 
 ---
 
@@ -39,7 +48,7 @@
 | 📚 **로컬 보관함** | 나중에 볼 / 학습 중 / 완료 필터, 폴더·태그 관리, 제목·태그·메모 검색, 이어보기 위치 저장 |
 | 💾 **백업** | JSON 내보내기 / 가져오기(병합·교체). API 키는 백업에 포함되지 않음 |
 | 🔎 **선택형 검색 (BYO API Key)** | 본인의 YouTube Data API v3 키를 입력하면 알고리즘 추천 없이 키워드 검색. 쇼츠(3분 이하) 제외, 길이 필터(4분 미만 / 4~20분 / 20분 이상), 정렬 옵션 |
-| 📲 **PWA** | `manifest.webmanifest`, Service Worker(앱 셸 캐싱·오프라인 폴백), Android **Web Share Target**(유튜브 앱 → 공유 → No Distraction) |
+| 📲 **PWA** | `manifest.webmanifest`, Service Worker(앱 셸 캐싱·오프라인 폴백), Android **Web Share Target**(유튜브 앱 → 공유 → No Algorithm) |
 | 🌗 **테마** | 기본 테마 3종 — **스케치(핸드드로잉, 기본) · 라이트 · 다크**. 설정 탭 세그먼트 또는 상단 헤더 아이콘으로 즉시 전환(선택은 기기에 저장). 초록·말차 계열 색을 모두 빼고 **흑백·회색 톤**만 사용합니다. 스케치·라이트는 순백(`#FFFFFF`) 바탕에 잉크(`#111111`) 윤곽선·검은색 포인트, 스케치 테마는 어떤 박스·카드·버튼에도 빗금(해칭) 그림자 채색을 넣지 않아요 |
 | 📡 **구독 피드 (RSS)** | 유튜브에 접속하지 않고 채널 URL·`@핸들`·채널 ID를 등록하면 공개 `videos.xml` RSS로 최신 영상(쇼츠 제외)을 받아 바로 시청·보관함 저장. CORS는 개인 Cloudflare Worker 프록시 → 직접 → 공개 릴레이 순으로 자동 시도 |
 | 📥 **재생목록 일괄 가져오기** | `list=…` 재생목록 링크 한 번으로 목록 내 영상(쇼츠 제외)을 전부 보관함(새 폴더+`재생목록` 태그)으로. Worker 프록시/내 API 키를 우선 사용하고, 없으면 공개 Invidious 서버로 폴백 |
@@ -105,7 +114,7 @@ python3 -m http.server 8080
    cd no-distraction
    git init
    git add .
-   git commit -m "feat: No Distraction PWA"
+   git commit -m "feat: No Algorithm PWA"
    git branch -M main
    git remote add origin https://github.com/<계정>/<저장소>.git
    git push -u origin main
@@ -137,7 +146,7 @@ python3 -m http.server 8080
 
 > **참고**
 > - PWA 설치·Service Worker·공유 대상은 **HTTPS**(또는 localhost)에서만 동작합니다. 위 호스팅은 모두 HTTPS를 제공합니다.
-> - 배포 후 Android Chrome에서 앱을 열고 메뉴 `⋮ → 앱 설치`(또는 `홈 화면에 추가`)를 하면, 유튜브 앱에서 **공유 → No Distraction**이 목록에 나타납니다.
+> - 배포 후 Android Chrome에서 앱을 열고 메뉴 `⋮ → 앱 설치`(또는 `홈 화면에 추가`)를 하면, 유튜브 앱에서 **공유 → No Algorithm**이 목록에 나타납니다.
 
 ---
 
@@ -160,7 +169,7 @@ python3 -m http.server 8080
 ## Android 공유 대상(Web Share Target) 동작 방식
 
 - `manifest.webmanifest`의 `share_target`이 `./index.html`로 `title`, `text`, `url`을 GET 쿼리로 전달합니다.
-- 유튜브 앱에서 **공유 → No Distraction**을 누르면 `index.html?title=…&text=…&url=…` 형태로 열립니다.
+- 유튜브 앱에서 **공유 → No Algorithm**을 누르면 `index.html?title=…&text=…&url=…` 형태로 열립니다.
 - `sw.js`는 쿼리 파라미터가 있는 내비게이션 요청을 감지해 **캐시된 앱 셸을 즉시 반환**하고, 페이지(`js/parser.js`)가 `url`/`text`/`title`에서 Video ID와 `t=` 타임스탬프를 추출해 바로 재생합니다.
 - 재생목록(`playlist?list=…`) 링크는 지원하지 않으며, 안내 메시지를 보여줍니다.
 

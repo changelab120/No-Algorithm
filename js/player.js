@@ -1,4 +1,4 @@
-// No Distraction — focused YouTube player (privacy-enhanced youtube-nocookie embed via IFrame API)
+// No Algorithm — focused YouTube player (privacy-enhanced youtube-nocookie embed via IFrame API)
 
 const YT_SCRIPT_URL = 'https://www.youtube.com/iframe_api';
 let apiPromise = null;

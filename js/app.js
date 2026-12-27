@@ -1,4 +1,4 @@
-// No Distraction — main application controller
+// No Algorithm — main application controller
 
 import {
   $,
@@ -1483,14 +1483,14 @@ function renderTimer(snap) {
 }
 
 function updateDocumentTitle(snap) {
-  const base = tr('No Distraction — 완전한 집중을 위한 유튜브 플레이어 & 공부 타이머');
+  const base = tr('No Algorithm — 완전한 집중을 위한 유튜브 플레이어 & 공부 타이머');
   let title = base;
   if (snap.status === 'running' || snap.status === 'paused') {
     if (snap.mode === 'stopwatch') {
-      title = `${formatStopwatch(snap.timeMs).slice(0, 5)} · No Distraction`;
+      title = `${formatStopwatch(snap.timeMs).slice(0, 5)} · No Algorithm`;
     } else {
       const phaseWord = snap.phase === 'break' ? tr('휴식') : tr('집중');
-      title = tr('{0} {1} · No Distraction', [phaseWord, formatTime(Math.ceil(snap.timeMs / 1000))]);
+      title = tr('{0} {1} · No Algorithm', [phaseWord, formatTime(Math.ceil(snap.timeMs / 1000))]);
     }
   }
   if (document.title !== title) document.title = title;
@@ -2076,7 +2076,7 @@ function buildCertState(video, format) {
     canvas,
     dataUrl,
     blob,
-    filename: `no-distraction-${fmt.id}-${video.id}.png`,
+    filename: `no-algorithm-${fmt.id}-${video.id}.png`,
   };
   return certState;
 }
@@ -2135,8 +2135,8 @@ async function shareCertificateBlob() {
   try {
     await navigator.share({
       files: [file],
-      title: tr('No Distraction 학습 인증'),
-      text: tr('오늘도 No Distraction으로 집중 공부했어요.'),
+      title: tr('No Algorithm 학습 인증'),
+      text: tr('오늘도 No Algorithm으로 집중 공부했어요.'),
     });
     toast('공유 시트를 열었어요.', { type: 'success', duration: 2200 });
     return true;
@@ -2186,7 +2186,7 @@ async function exportVideoMarkdown(videoId) {
   if (!video) return false;
   const md = buildVideoMarkdown(video, { rewards: data.rewards, date: new Date() });
   const copied = await copyTextToClipboard(md);
-  downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `no-distraction-notes-${video.id}.md`);
+  downloadBlob(new Blob([md], { type: 'text/markdown;charset=utf-8' }), `no-algorithm-notes-${video.id}.md`);
   toast(copied ? '마크다운 노트를 복사하고 .md 파일로 저장했어요.' : '마크다운(.md) 노트를 저장했어요.', {
     type: 'success',
     duration: 2600,
@@ -2423,7 +2423,7 @@ async function exportArchiveMarkdown(videos, { title, filename, copy = false } =
   }
   const md = buildArchiveMarkdown(list, { rewards: data.rewards, date: new Date(), title: title || '내 공부 아카이브' });
   const stamp = formatDateCompact();
-  const name = filename || `no-distraction-archive-${stamp}.md`;
+  const name = filename || `no-algorithm-archive-${stamp}.md`;
   if (copy) {
     const copied = await copyTextToClipboard(md);
     toast(copied ? `전체 마크다운(${list.length}편)을 복사했어요.` : '클립보드에 복사하지 못했어요.', {
@@ -3884,7 +3884,7 @@ function exportData() {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `no-distraction-backup-${formatDateCompact()}.json`;
+    anchor.download = `no-algorithm-backup-${formatDateCompact()}.json`;
     document.body.appendChild(anchor);
     anchor.click();
     anchor.remove();
@@ -4613,7 +4613,7 @@ function wireEvents() {
         .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
       exportArchiveMarkdown(list, {
         title: '내 공부 아카이브',
-        filename: `no-distraction-study-archive-${formatDateCompact()}.md`,
+        filename: `no-algorithm-study-archive-${formatDateCompact()}.md`,
       });
     });
   }
@@ -4622,7 +4622,7 @@ function wireEvents() {
       const list = [...arSelected].map((id) => getVideo(id)).filter(Boolean);
       exportArchiveMarkdown(list, {
         title: '내 공부 아카이브 — 선택한 노트',
-        filename: `no-distraction-archive-selected-${list.length}-${formatDateCompact()}.md`,
+        filename: `no-algorithm-archive-selected-${list.length}-${formatDateCompact()}.md`,
       });
     });
   }

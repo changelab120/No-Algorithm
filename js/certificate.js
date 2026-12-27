@@ -1,4 +1,4 @@
-// No Distraction — theme-aware study certificate image renderer (Canvas → PNG)
+// No Algorithm — theme-aware study certificate image renderer (Canvas → PNG)
 // Formats: Instagram story 9:16 (1080×1920), feed 4:5 (1080×1350), Kakao square 1:1 (1080×1080)
 
 import { formatTime } from './util.js';
@@ -359,7 +359,7 @@ export function buildCertificate({
   ctx.textAlign = 'left';
   ctx.fillStyle = t.ink;
   ctx.font = certFont(900, Math.round(L.logo * (fmt.id === 'story' ? 0.5 : 0.52)));
-  ctx.fillText('NO DISTRACTION', tx, headY + L.logo * 0.5);
+  ctx.fillText('NO ALGORITHM', tx, headY + L.logo * 0.5);
   ctx.fillStyle = t.sub;
   ctx.font = certFont(700, Math.round(L.logo * (fmt.id === 'story' ? 0.31 : 0.32)));
   ctx.fillText(tr('집중 학습 인증 카드'), tx, headY + L.logo * 0.93);
@@ -538,7 +538,7 @@ export function buildCertificate({
   drawCertLogo(ctx, pad, fTop, fLogo, t);
   ctx.fillStyle = t.ink;
   ctx.font = certFont(900, L.footTitle);
-  ctx.fillText('No Distraction', pad + fLogo + 16, fTop + fLogo * 0.52);
+  ctx.fillText('No Algorithm', pad + fLogo + 16, fTop + fLogo * 0.52);
   ctx.fillStyle = t.sub;
   ctx.font = certFont(600, L.footSub);
   ctx.fillText(tr('보고 싶은 영상만, 집중해서 보기.'), pad + fLogo + 16, fTop + fLogo * 0.96);

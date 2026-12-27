@@ -1,5 +1,5 @@
 /**
- * No Distraction — Cloudflare Worker: YouTube Data API 프록시 + 피드 릴레이
+ * No Algorithm — Cloudflare Worker: YouTube Data API 프록시 + 피드 릴레이
  * ---------------------------------------------------------------------------
  * 무료 Cloudflare 계정(Workers 무료 플랜: 하루 100,000 요청)에서 돌아가는
  * 단일 파일 Worker입니다. 앱의 "설정 → 검색·피드 프록시 URL"에 배포 주소

@@ -1,4 +1,4 @@
-// No Distraction — seamless real-time focus ambience with the WebAudio API
+// No Algorithm — seamless real-time focus ambience with the WebAudio API
 // (no audio files, no external streams — every sound is synthesised in the browser)
 //
 // v1.4: the old engine looped a 2.5 s buffer with a 20 ms fade at both ends,

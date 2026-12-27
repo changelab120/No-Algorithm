@@ -1,10 +1,10 @@
-/* No Distraction — Service Worker
+/* No Algorithm — Service Worker
  * - App shell precache (offline UI)
  * - Network-first for same-origin assets, cache fallback when offline
  * - Android Web Share Target query parameter handling (?title=&text=&url=)
  * - Cross-origin requests (YouTube player / thumbnails / Google API / fonts) pass through
  */
-const VERSION = 'v1.5.0';
+const VERSION = 'v1.5.1';
 const CACHE_NAME = `no-distraction-${VERSION}`;
 
 const absolute = (path) => new URL(path, self.location).href;

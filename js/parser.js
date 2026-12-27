@@ -1,4 +1,4 @@
-// No Distraction — YouTube URL parsing (watch / youtu.be / shorts / live / embed)
+// No Algorithm — YouTube URL parsing (watch / youtu.be / shorts / live / embed)
 
 const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
 

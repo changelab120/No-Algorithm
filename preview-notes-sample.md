@@ -12,4 +12,4 @@
 
 ---
 
-No Distraction · 되찾은 시간 0초 · 집중 포인트 0P · 연속 0일
+No Algorithm · 되찾은 시간 0초 · 집중 포인트 0P · 연속 0일

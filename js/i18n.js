@@ -1,4 +1,4 @@
-// No Distraction — i18n engine
+// No Algorithm — i18n engine
 // 9 languages (all LTR): ko, en, zh, hi, es, fr, pt, ja, id
 //
 // Korean (ko) is the source language: every piece of UI text is written in Korean

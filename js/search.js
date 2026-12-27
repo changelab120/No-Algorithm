@@ -1,4 +1,4 @@
-// No Distraction — keyword-only YouTube search with multiple keyless-friendly backends:
+// No Algorithm — keyword-only YouTube search with multiple keyless-friendly backends:
 //   1) personal Cloudflare Worker proxy (workers/youtube-search-proxy.js, 24h cache) — preferred
 //   2) the user's own YouTube Data API v3 key
 //   3) automatic fallback to public Invidious / Piped instances when neither is set

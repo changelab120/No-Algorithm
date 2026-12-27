@@ -1,4 +1,4 @@
-// No Distraction — Pomodoro / Stopwatch focus timer
+// No Algorithm — Pomodoro / Stopwatch focus timer
 
 import { clamp } from './util.js';
 

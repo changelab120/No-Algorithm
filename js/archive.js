@@ -1,4 +1,4 @@
-// No Distraction — study archive helpers: markdown notes, daily heatmap, totals
+// No Algorithm — study archive helpers: markdown notes, daily heatmap, totals
 // (pure functions shared by the player export sheet and the 기록 / archive tab)
 
 import { formatTime } from './util.js';
@@ -65,7 +65,7 @@ export function buildVideoMarkdown(
     lines.push('');
     lines.push(
       '> ' +
-        tr('No Distraction · 되찾은 시간 {0} · 집중 포인트 {1}P · 연속 {2}일{3}{4}', [
+        tr('No Algorithm · 되찾은 시간 {0} · 집중 포인트 {1}P · 연속 {2}일{3}{4}', [
           tr(formatSavedTime(r.savedSec || 0)),
           r.lifetimePoints || 0,
           streak,
@@ -105,7 +105,7 @@ export function buildArchiveMarkdown(videos, { rewards = {}, date = new Date(), 
   }
   lines.push('---');
   lines.push('');
-  lines.push('> ' + tr('No Distraction — 보고 싶은 영상만, 집중해서 보기.'));
+  lines.push('> ' + tr('No Algorithm — 보고 싶은 영상만, 집중해서 보기.'));
   return lines.join('\n');
 }
 

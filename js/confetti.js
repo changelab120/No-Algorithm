@@ -1,4 +1,4 @@
-// No Distraction — themed confetti & fireworks Canvas animation for completion rewards
+// No Algorithm — themed confetti & fireworks Canvas animation for completion rewards
 // Each theme gets its own palette so the celebration belongs to the active look:
 //   sketch : ink / charcoal / silver ink with warm ivory-gold accents on white paper
 //   light  : clean monochrome with gentle pastel points

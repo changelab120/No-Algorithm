@@ -1,6 +1,6 @@
 # YouTube 검색 프록시 (Cloudflare Worker)
 
-`youtube-search-proxy.js` — No Distraction의 내장 검색·구독 피드·재생목록 가져오기를
+`youtube-search-proxy.js` — No Algorithm의 내장 검색·구독 피드·재생목록 가져오기를
 **API 키 없이** 동작시키는 무료 Cloudflare Worker입니다.
 
 ## 배포 (무료)

@@ -1,4 +1,4 @@
-// No Distraction — focus rewards: saved time, streak, points, badges, titles
+// No Algorithm — focus rewards: saved time, streak, points, badges, titles
 
 import { NOISES } from './noise.js';
 

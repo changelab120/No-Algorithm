@@ -1,4 +1,4 @@
-// No Distraction — Hall of Fame view (명예의 전당)
+// No Algorithm — Hall of Fame view (명예의 전당)
 //
 // Static-site honest design:
 //  • The board shown is the demo dataset from js/leaderboard.js and is labelled
