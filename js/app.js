@@ -64,6 +64,8 @@ import {
   parseChannelReference,
   resolveChannel,
   fetchChannelFeed,
+  fetchChannelUploadsPage,
+  uploadsPlaylistId,
   fetchPlaylistInvidious,
 } from './feed.js';
 import { CelebrationFX } from './confetti.js';
@@ -84,6 +86,9 @@ import { initHall } from './hall.js';
 let data = loadState();
 let activeTab = 'watch';
 let currentVideoId = null;
+// v1.5.3: while a channel's uploads playlist (UU…) is playing, this holds
+// { playlistId, channelId, title, count, index, errorStreak }; otherwise null.
+let playlistState = null;
 
 let player = null;
 let timer = null;
@@ -682,6 +687,7 @@ function openVideo(videoId, { startTime = null, autoplay = true, silent = false 
     toast('올바른 유튜브 영상이 아니에요.', { type: 'error' });
     return;
   }
+  playlistState = null;
   saveCurrentPosition();
 
   let video = getVideo(videoId);
@@ -796,12 +802,162 @@ function startPlayer(video, { startTime = 0, autoplay = true } = {}) {
     });
 }
 
+function resetPlaylistMeta() {
+  if (els.videoTitle) els.videoTitle.textContent = tr('전체 연속 재생을 준비하는 중…');
+  if (els.videoAuthor) {
+    els.videoAuthor.hidden = true;
+    els.videoAuthor.textContent = '';
+  }
+  if (els.videoChips) {
+    els.videoChips.innerHTML = `<span class="chip chip-playlist">${icon('list', 'ic-xs')}재생목록 …/…</span>`;
+  }
+  if (els.notesList) els.notesList.innerHTML = '';
+  if (els.notesCount) els.notesCount.textContent = '0';
+  if (els.notesEmpty) els.notesEmpty.hidden = false;
+  if (els.resumeBanner) els.resumeBanner.hidden = true;
+  renderEndedDoneState();
+}
+
+/** Start the channel's uploads playlist (UU…) in the focus player — no API key needed. */
+function openChannelPlaylist(channel) {
+  const playlistId = uploadsPlaylistId(channel?.channelId);
+  if (!playlistId) {
+    toast('채널 ID가 올바르지 않아 전체 재생목록을 만들 수 없어요.', { type: 'error', duration: 2600 });
+    return;
+  }
+  saveCurrentPosition(true);
+  playlistState = {
+    playlistId,
+    channelId: channel.channelId,
+    title: channel.title || channel.handle || channel.channelId,
+    count: 0,
+    index: 0,
+    errorStreak: 0,
+  };
+  currentVideoId = null;
+  switchTab('watch');
+  els.watchHome.hidden = true;
+  els.watchPlayer.hidden = false;
+  window.scrollTo(0, 0);
+  resetPlaylistMeta();
+  renderNotes();
+  startPlaylistPlayer();
+}
+
+function startPlaylistPlayer({ autoplay = true } = {}) {
+  if (!playlistState || !player) return;
+  clearPlayerLoadTimeout();
+
+  playerReady = false;
+  playerLoading = true;
+  playerHasError = false;
+  playerEnded = false;
+  hasStartedPlayback = false;
+  adMode = false;
+  adTempUnlock = false;
+  endedRewarded = false;
+  watchCredit = { lastAt: 0, seconds: 0 };
+  sessionWatchSec = 0;
+  playerState = 'unstarted';
+  playRate = Number(data.settings.defaultRate) || 1;
+  currentStartTime = 0;
+  currentDuration = 0;
+
+  els.playerFrame.classList.remove('has-error');
+  els.playerFrame.classList.toggle('unlocked', !data.settings.lockPlayer);
+  els.playerFrame.classList.toggle('lock-on', Boolean(data.settings.lockPlayer));
+  els.playerFrame.classList.remove('temp-unlocked');
+  els.playerError.hidden = true;
+  els.playerEnded.hidden = true;
+  els.playerPoster.hidden = true;
+  els.playerPoster.removeAttribute('src');
+  els.playerBuffering.hidden = false;
+  els.playerBigplay.hidden = true;
+  els.timeCurrent.textContent = '0:00';
+  els.timeTotal.textContent = '0:00';
+  els.seekSlider.value = '0';
+  updateSeekFill(0);
+  updateNoteTimeLabel(0);
+  setPlayToggleIcon(false);
+  updateRateUI(playRate);
+  showLockChip(
+    data.settings.lockPlayer ? '집중 잠금 — 유튜브 앱으로 나가지 않아요' : '직접 조작 모드 — 유튜브로 이동할 수 있어요',
+    data.settings.lockPlayer ? 2600 : 2400
+  );
+
+  playerLoadTimeout = setTimeout(() => {
+    if (playlistState && !playerReady && !playerHasError) showPlayerError('timeout');
+  }, 14000);
+
+  player
+    .loadPlaylist(playlistState.playlistId, {
+      autoplay,
+      rate: playRate,
+      nativeControls: !data.settings.lockPlayer,
+    })
+    .catch((error) => {
+      if (!playlistState) return;
+      const code = error?.message;
+      if (code === 'yt-script-load-failed' || code === 'yt-api-timeout' || code === 'yt-api-unavailable') {
+        showPlayerError('network');
+      } else {
+        showPlayerError('api');
+      }
+    });
+}
+
+/**
+ * Keep the app in sync with whichever upload the playlist player moved on to.
+ * Returns true when it switched to a different video.
+ */
+function syncPlaylistVideo() {
+  if (!playlistState || !player) return false;
+  const list = typeof player.getPlaylist === 'function' ? player.getPlaylist() : [];
+  if (list && list.length) playlistState.count = list.length;
+  if (typeof player.getPlaylistIndex === 'function') {
+    const idx = player.getPlaylistIndex();
+    if (idx >= 0) playlistState.index = idx;
+  }
+  const info = typeof player.getVideoData === 'function' ? player.getVideoData() : null;
+  const id = info && isValidVideoId(String(info.video_id || '')) ? String(info.video_id) : null;
+  if (!id) {
+    renderPlayerMeta();
+    return false;
+  }
+  if (id === currentVideoId) {
+    renderPlayerMeta();
+    return false;
+  }
+  currentVideoId = id;
+  const channel = (data.feed.channels || []).find((c) => c.channelId === playlistState.channelId);
+  const known = (channel?.videos || []).find((v) => v.id === id);
+  const title = String(info.title || known?.title || '').slice(0, 300);
+  const author = String(info.author || known?.author || channel?.title || '').slice(0, 120);
+  upsertLibraryItem(
+    { id, title: title || `YouTube 영상 ${id}`, author, thumbnail: thumbnailUrl(id) },
+    { status: 'learning', tags: [channel?.title || '전체 연속 재생'] }
+  );
+  persistSoon();
+  renderLibrary();
+  renderSettingsStats();
+  renderPlayerMeta();
+  renderNotes();
+  if (player && Math.abs((Number(player.getPlaybackRate?.()) || 1) - playRate) > 0.001) {
+    player.setRate(playRate);
+  }
+  const total = playlistState.count > 0 ? playlistState.count : 0;
+  const label = tr('재생목록 {0}/{1}', [playlistState.index + 1, total > 0 ? total : '…']);
+  showLockChip(title ? `${label} · ${title}` : label, 2400);
+  return true;
+}
+
 function handlePlayerReady({ duration, rate }) {
   clearPlayerLoadTimeout();
-  if (!currentVideoId) return;
+  if (!currentVideoId && !playlistState) return;
   playerReady = true;
   playerLoading = false;
   playerHasError = false;
+  if (playlistState) syncPlaylistVideo();
 
   // onReady can land while an ad is already on screen; trust the duration only
   // when it is not an ad-owned paused state.
@@ -838,13 +994,22 @@ function handlePlayerReady({ duration, rate }) {
 function handlePlayerState(state) {
   playerState = state;
   watchCredit.lastAt = 0;
+  let playlistSwitched = false;
+  if (playlistState) {
+    if (state === 'playing') playlistState.errorStreak = 0;
+    if (state === 'playing' || state === 'cued' || state === 'paused' || state === 'buffering') {
+      playlistSwitched = syncPlaylistVideo();
+    }
+  }
 
   if (state === 'playing') {
     adMode = false;
     playerEnded = false;
     hasStartedPlayback = true;
     els.playerEnded.hidden = true;
-    if (data.settings.lockPlayer) showLockChip('집중 잠금 — 유튜브 앱으로 나가지 않아요', 1600);
+    if (data.settings.lockPlayer && !playlistSwitched) {
+      showLockChip('집중 잠금 — 유튜브 앱으로 나가지 않아요', 1600);
+    }
   } else if (state === 'paused') {
     // YouTube reports an ad as -1 → 5 (cued) → 2 (paused) and ignores
     // playVideo()/pauseVideo() while it runs. Without a pause request from us
@@ -907,6 +1072,19 @@ function handlePlayerTap() {
 
 function handlePlayerError(code) {
   clearPlayerLoadTimeout();
+  // In a playlist, an embed-blocked / removed upload shouldn't stop the whole
+  // channel: skip to the next one (up to 8 in a row before showing the error).
+  if (playlistState && !playerHasError) {
+    const hasMore = playlistState.count > 0 && playlistState.index + 1 < playlistState.count;
+    if (hasMore && playlistState.errorStreak < 8) {
+      playlistState.errorStreak += 1;
+      const nextIndex = playlistState.index + 1;
+      showLockChip(tr('재생할 수 없는 영상이에요. 다음 영상으로 넘어갑니다…'), 2200);
+      if (typeof player?.nextVideo === 'function') player.nextVideo();
+      else if (typeof player?.playVideoAt === 'function') player.playVideoAt(nextIndex);
+      return;
+    }
+  }
   playerHasError = true;
   playerLoading = false;
 
@@ -1050,6 +1228,7 @@ function backToHome() {
   clearPlayerLoadTimeout();
   if (player) player.destroy();
   currentVideoId = null;
+  playlistState = null;
   playerReady = false;
   playerLoading = false;
   playerHasError = false;
@@ -1110,6 +1289,12 @@ function renderPlayerMeta() {
   }
   if (video.embedBlocked) {
     chips.push(`<span class="chip chip-danger">${icon('ban', 'ic-xs')}임베드 불가</span>`);
+  }
+  if (playlistState) {
+    const total = playlistState.count > 0 ? playlistState.count : '…';
+    chips.push(
+      `<span class="chip chip-playlist">${icon('list', 'ic-xs')}재생목록 ${playlistState.index + 1}/${total}</span>`
+    );
   }
   els.videoChips.innerHTML = chips.join('');
   renderEndedDoneState();
@@ -2493,11 +2678,14 @@ function upsertLibraryItem(item, { status = 'todo', folder = null, tags = [] } =
 
 function feedVideoCardHtml(channel, item) {
   const saved = Boolean(getVideo(item.id));
-  return `<article class="feed-video" data-feed-video="${esc(item.id)}">
+  const meta = `${item.isShort ? '<span class="feed-short-tag">Shorts</span> ' : ''}${esc(
+    fmtPublished(item.publishedAt) || '새 영상'
+  )}`;
+  return `<article class="feed-video${item.isShort ? ' is-short' : ''}" data-feed-video="${esc(item.id)}">
     <div class="feed-video-thumb"><img src="${esc(item.thumbnail || thumbnailUrl(item.id))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()"></div>
     <div class="feed-video-body">
       <p class="feed-video-title">${esc(item.title || '제목 없음')}</p>
-      <p class="feed-video-meta">${esc(fmtPublished(item.publishedAt) || '새 영상')}</p>
+      <p class="feed-video-meta">${meta}</p>
       <div class="feed-video-actions">
         <button type="button" class="mini-btn" data-feed-action="watch" data-video-id="${esc(item.id)}">▶ 시청</button>
         <button type="button" class="mini-btn" data-feed-action="save" data-video-id="${esc(item.id)}" ${
@@ -2510,6 +2698,8 @@ function feedVideoCardHtml(channel, item) {
 
 function renderFeed() {
   if (!els.feedChannels) return;
+  const includeShorts = Boolean(data.settings.feedIncludeShorts);
+  if (els.feedShortsSeg) updateSegActive(els.feedShortsSeg, 'feedShorts', includeShorts ? '1' : '0');
   const channels = data.feed?.channels || [];
   if (els.feedEmpty) els.feedEmpty.hidden = channels.length > 0;
   if (!channels.length) {
@@ -2522,12 +2712,32 @@ function renderFeed() {
         .replace('@', '')
         .slice(0, 1)
         .toUpperCase();
-      const videos = (channel.videos || [])
+      const all = channel.videos || [];
+      const visible = includeShorts ? all : all.filter((v) => !v.isShort);
+      const hiddenShorts = all.filter((v) => v.isShort).length;
+      const videos = visible
         .map((item) => feedVideoCardHtml(channel, { ...item, author: item.author || channel.title }))
         .join('');
       const updated = channel.lastFetchedAt
         ? ` · <span>${esc(tr('{0} 확인', [tr(formatRelativeDate(channel.lastFetchedAt))]))}</span>`
         : '';
+      const notes = [];
+      if (hiddenShorts > 0 && !includeShorts) {
+        notes.push(`쇼츠 ${hiddenShorts}개는 '쇼츠 포함'을 켜면 보여요.`);
+      }
+      if (channel.apiLoaded) {
+        notes.push(
+          channel.apiNextPageToken
+            ? `API 목록 ${all.length}개 불러옴 · 더 불러올 수 있어요`
+            : `채널 전체 목록을 끝까지 불러왔어요 (${all.length}개)`
+        );
+      }
+      const moreButton =
+        channel.apiLoaded && channel.apiNextPageToken
+          ? `<button type="button" class="btn btn-soft btn-sm feed-more-btn" data-feed-action="load-more" data-channel-id="${esc(
+              channel.channelId
+            )}">${icon('plus', 'ic-xs')}더 불러오기 (50개씩)</button>`
+          : '';
       return `<section class="feed-channel" data-channel-id="${esc(channel.channelId)}">
         <div class="feed-channel-head">
           <div class="feed-channel-title">
@@ -2545,9 +2755,19 @@ function renderFeed() {
             )}" aria-label="채널 삭제" title="삭제">${icon('trash')}</button>
           </div>
         </div>
+        <div class="feed-channel-tools">
+          <button type="button" class="pill-btn feed-tool-btn" data-feed-action="play-all" data-channel-id="${esc(
+            channel.channelId
+          )}">${icon('play', 'ic-xs')}전체 연속 재생</button>
+          <button type="button" class="pill-btn feed-tool-btn" data-feed-action="load-all" data-channel-id="${esc(
+            channel.channelId
+          )}">${icon('download', 'ic-xs')}${channel.apiLoaded ? '목록 새로고침' : '전체 목록 불러오기'}</button>
+        </div>
+        ${notes.length ? `<p class="feed-channel-note">${notes.map((n) => `<span>${esc(n)}</span>`).join(' · ')}</p>` : ''}
         <div class="feed-videos">${
           videos || '<p class="form-hint">아직 불러온 영상이 없어요. 새로고침을 눌러 보세요.</p>'
         }</div>
+        ${moreButton}
       </section>`;
     })
     .join('');
@@ -2560,7 +2780,16 @@ function mapFeedItems(items) {
     author: it.author || '',
     thumbnail: it.thumbnail || thumbnailUrl(it.id),
     publishedAt: it.publishedAt || '',
+    isShort: Boolean(it.isShort),
   }));
+}
+
+/** Merge fresh RSS entries with videos already loaded (API pages) on the channel. */
+function mergeChannelVideos(channel, rssItems) {
+  const mapped = mapFeedItems(rssItems);
+  const seen = new Set(mapped.map((v) => v.id));
+  const kept = (channel.videos || []).filter((v) => !seen.has(v.id));
+  channel.videos = [...mapped, ...kept].slice(0, 500);
 }
 
 async function fetchAndStoreChannel({ channelId, title = '', handle = '', input = '' }) {
@@ -2578,27 +2807,86 @@ async function fetchAndStoreChannel({ channelId, title = '', handle = '', input 
       addedAt: now,
       lastFetchedAt: now,
       videos: [],
+      apiLoaded: false,
+      apiNextPageToken: '',
     };
     data.feed.channels.unshift(channel);
   }
   if (!channel.title) channel.title = feed.title || title || channel.handle || channelId;
   if (handle && !channel.handle) channel.handle = handle;
   if (input) channel.input = input;
-  channel.videos = mapFeedItems(feed.items);
+  if (channel.apiLoaded) mergeChannelVideos(channel, feed.items);
+  else channel.videos = mapFeedItems(feed.items);
   channel.lastFetchedAt = now;
   persistNow();
   return { channel, feed };
+}
+
+function channelFeedCounts(feed) {
+  const items = feed?.items || [];
+  const shorts = items.filter((it) => it.isShort).length;
+  return { total: items.length, shorts, regular: items.length - shorts };
 }
 
 async function refreshFeedChannel(channelId) {
   const channel = data.feed.channels.find((c) => c.channelId === channelId);
   if (!channel) return false;
   const feed = await fetchChannelFeed(channelId, { proxyUrl: data.settings.searchProxyUrl });
-  channel.videos = mapFeedItems(feed.items);
+  if (channel.apiLoaded) mergeChannelVideos(channel, feed.items);
+  else channel.videos = mapFeedItems(feed.items);
   if (!channel.title) channel.title = feed.title || channel.channelId;
   channel.lastFetchedAt = Date.now();
   persistNow();
   return true;
+}
+
+async function loadChannelAllVideos(channelId, { append = false } = {}) {
+  const channel = data.feed.channels.find((c) => c.channelId === channelId);
+  if (!channel) return;
+  if (feedBusy) return;
+  const apiKey = String(data.settings.apiKey || '').trim();
+  if (!apiKey) {
+    setFeedStatus(
+      tr(
+        'YouTube Data API 키가 없어요. 설정 탭의 YouTube Data API v3 키에 무료 키를 넣으면 채널 전체 목록을 50개씩 불러올 수 있어요. 지금은 [전체 연속 재생]으로 바로 이어 볼 수 있어요.'
+      ),
+      'error'
+    );
+    return;
+  }
+  const playlistId = uploadsPlaylistId(channel.channelId);
+  if (!playlistId) {
+    setFeedStatus(tr('채널의 업로드 재생목록을 찾지 못했어요.'), 'error');
+    return;
+  }
+  feedBusy = true;
+  setFeedStatus(tr(append ? '다음 50개를 불러오는 중…' : '채널 전체 목록을 불러오는 중…'));
+  try {
+    const pageToken = append ? channel.apiNextPageToken || '' : '';
+    const page = await fetchChannelUploadsPage(playlistId, { apiKey, pageToken });
+    const mapped = page.items.map((it) => ({ ...it, author: it.author || channel.title || '' }));
+    if (append) {
+      const seen = new Set((channel.videos || []).map((v) => v.id));
+      const added = mapped.filter((it) => !seen.has(it.id));
+      channel.videos = [...(channel.videos || []), ...added].slice(0, 500);
+    } else {
+      const previousShort = new Map((channel.videos || []).filter((v) => v.isShort).map((v) => [v.id, true]));
+      channel.videos = mapped.map((it) => (previousShort.has(it.id) ? { ...it, isShort: true } : it)).slice(0, 500);
+    }
+    channel.apiLoaded = true;
+    channel.apiNextPageToken = page.nextPageToken || '';
+    channel.lastFetchedAt = Date.now();
+    persistNow();
+    renderFeed();
+    const tail = channel.apiNextPageToken
+      ? ` · ${tr('더 불러올 수 있어요')}`
+      : ` · ${tr('전체 목록 끝')}`;
+    setFeedStatus(tr('{0} · {1}개 불러왔어요{2}', [channel.title || channel.channelId, channel.videos.length, tail]), 'success');
+  } catch (error) {
+    setFeedStatus(error?.message || tr('전체 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.'), 'error');
+  } finally {
+    feedBusy = false;
+  }
 }
 
 async function addChannelFromInput(rawInput) {
@@ -2627,10 +2915,15 @@ async function addChannelFromInput(rawInput) {
       input: raw,
     });
     renderFeed();
+    const counts = channelFeedCounts(feed);
+    const hidden = data.settings.feedIncludeShorts ? 0 : counts.shorts;
+    const shown = data.settings.feedIncludeShorts ? counts.total : counts.regular;
+    const suffix = hidden ? ` · ${tr('쇼츠 {0}개 숨김', [hidden])}` : '';
     setFeedStatus(
-      `'${channel.title || channel.channelId}' 채널을 등록했어요 · 새 영상 ${feed.items.length}개${
-        feed.shortsExcluded ? ` · 쇼츠 ${feed.shortsExcluded}개 제외` : ''
-      }`,
+      `${tr("'{0}' 채널을 등록했어요 · 새 영상 {1}개{2}", [channel.title || channel.channelId, shown, suffix])} · ${tr(
+        'RSS는 YouTube 정책상 최신 {0}개까지만 제공돼요. [전체 연속 재생]으로 채널 전체를 이어 볼 수 있어요.',
+        [counts.total]
+      )}`,
       'success'
     );
     toast('구독 채널을 추가했어요.', { type: 'success', duration: 2400 });
@@ -2691,7 +2984,7 @@ async function subscribeFromSearch(channelId, channelTitle) {
     });
     renderSearchResults();
     renderFeed();
-    toast(`구독 채널에 추가했어요 · 새 영상 ${feed.items.length}개`, {
+    toast(`구독 채널에 추가했어요 · 새 영상 ${channelFeedCounts(feed).total}개`, {
       type: 'success',
       duration: 3200,
       actionLabel: '피드 보기',
@@ -3749,6 +4042,28 @@ function openApiDialog() {
 }
 
 // ---------------------------------------------------------------------------
+// Plans & legal (privacy / terms / YouTube API Services notice)
+// ---------------------------------------------------------------------------
+let legalTab = 'privacy';
+
+function openPlansDialog() {
+  if (els.dlgPlans && !els.dlgPlans.open) els.dlgPlans.showModal();
+}
+
+function setLegalTab(tab) {
+  legalTab = ['privacy', 'terms', 'youtube'].includes(tab) ? tab : 'privacy';
+  if (els.legalSeg) updateSegActive(els.legalSeg, 'legalTab', legalTab);
+  $$('.legal-panel').forEach((panel) => {
+    panel.hidden = panel.dataset.legalPanel !== legalTab;
+  });
+}
+
+function openLegalDialog(tab = 'privacy') {
+  setLegalTab(tab);
+  if (els.dlgLegal && !els.dlgLegal.open) els.dlgLegal.showModal();
+}
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 function updateSegActive(container, dataAttr, currentValue) {
@@ -4117,6 +4432,18 @@ function wireEvents() {
   document.addEventListener('click', (event) => {
     const nav = event.target.closest('[data-nav]');
     if (nav) switchTab(nav.dataset.nav);
+    const plansTrigger = event.target.closest('[data-open-plans]');
+    if (plansTrigger) {
+      openPlansDialog();
+      return;
+    }
+    const legalTrigger = event.target.closest('[data-open-legal]');
+    if (legalTrigger) {
+      openLegalDialog(legalTrigger.dataset.openLegal);
+      return;
+    }
+    const legalTabBtn = event.target.closest('[data-legal-tab]');
+    if (legalTabBtn) setLegalTab(legalTabBtn.dataset.legalTab);
   });
   window.addEventListener(
     'scroll',
@@ -4676,6 +5003,17 @@ function wireEvents() {
     });
   }
   if (els.feedRefreshAll) els.feedRefreshAll.addEventListener('click', refreshAllFeeds);
+  if (els.feedShortsSeg) {
+    els.feedShortsSeg.addEventListener('click', (event) => {
+      const button = event.target.closest('[data-feed-shorts]');
+      if (!button) return;
+      const include = button.dataset.feedShorts === '1';
+      if (Boolean(data.settings.feedIncludeShorts) === include) return;
+      data.settings.feedIncludeShorts = include;
+      persistNow();
+      renderFeed();
+    });
+  }
   if (els.feedChannels) {
     els.feedChannels.addEventListener('click', async (event) => {
       const button = event.target.closest('[data-feed-action]');
@@ -4685,6 +5023,13 @@ function wireEvents() {
         openFeedVideo(button.dataset.videoId, { play: true });
       } else if (action === 'save') {
         openFeedVideo(button.dataset.videoId, { play: false });
+      } else if (action === 'play-all') {
+        const channel = data.feed.channels.find((c) => c.channelId === button.dataset.channelId);
+        if (channel) openChannelPlaylist(channel);
+      } else if (action === 'load-all') {
+        loadChannelAllVideos(button.dataset.channelId, { append: false });
+      } else if (action === 'load-more') {
+        loadChannelAllVideos(button.dataset.channelId, { append: true });
       } else if (action === 'refresh') {
         const channelId = button.dataset.channelId;
         setFeedStatus('채널의 새 영상을 확인하는 중…');
@@ -4993,6 +5338,7 @@ function cacheElements() {
     feedInput: 'feed-input',
     feedAddBtn: 'feed-add-btn',
     feedRefreshAll: 'feed-refresh-all',
+    feedShortsSeg: 'feed-shorts-seg',
     feedStatus: 'feed-status',
     feedEmpty: 'feed-empty',
     feedChannels: 'feed-channels',
@@ -5180,6 +5526,10 @@ function cacheElements() {
     apiModalKey: 'api-modal-key',
     apiModalEye: 'api-modal-eye',
     apiModalSave: 'api-modal-save',
+
+    dlgPlans: 'dlg-plans',
+    dlgLegal: 'dlg-legal',
+    legalSeg: 'legal-seg',
 
     dlgConfirm: 'dlg-confirm',
     confirmTitle: 'confirm-title',

@@ -6,13 +6,13 @@
   <title>No Algorithm — Distraction-Free YouTube Focus Player &amp; Study Timer</title>
   <meta name="description" content="No Algorithm is a free, distraction-free YouTube focus player: watch only the video you choose, with no recommendations, Shorts, comments or notifications. Includes a Pomodoro & stopwatch focus timer, timestamp study notes, a study log and white noise — works offline in 9 languages.">
   <meta name="keywords" content="No Algorithm, distraction-free YouTube, YouTube focus player, study timer, Pomodoro, stopwatch, watch YouTube without recommendations, no Shorts, focus app, study notes, PWA">
-  <link rel="canonical" href="https://changelab120.github.io/No-discription/">
+  <link rel="canonical" href="https://changelab120.github.io/No-Algorithm/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="No Algorithm">
   <meta property="og:title" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
   <meta property="og:description" content="Watch only the videos you choose — no recommendations, no Shorts, no comments. Pomodoro timer, timestamp study notes and white noise in one free offline PWA.">
-  <meta property="og:url" content="https://changelab120.github.io/No-discription/">
-  <meta property="og:image" content="https://changelab120.github.io/No-discription/og-image.png">
+  <meta property="og:url" content="https://changelab120.github.io/No-Algorithm/">
+  <meta property="og:image" content="https://changelab120.github.io/No-Algorithm/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
@@ -28,14 +28,14 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
   <meta name="twitter:description" content="Watch only the videos you choose — no recommendations, no Shorts, no comments. Pomodoro timer, timestamp study notes and white noise in one free offline PWA.">
-  <meta name="twitter:image" content="https://changelab120.github.io/No-discription/og-image.png">
+  <meta name="twitter:image" content="https://changelab120.github.io/No-Algorithm/og-image.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "No Algorithm",
     "alternateName": "No Algorithm — Distraction-Free YouTube Focus Player",
-    "url": "https://changelab120.github.io/No-discription/",
+    "url": "https://changelab120.github.io/No-Algorithm/",
     "description": "A free, distraction-free YouTube focus player and study timer. Watch only the video you choose, without recommendations, Shorts, comments or notifications. Includes Pomodoro and stopwatch timers, timestamp study notes, a study log, a certificate image export and white noise.",
     "applicationCategory": "ProductivityApplication",
     "operatingSystem": "Web, Android (PWA), iOS (PWA)",
@@ -47,8 +47,8 @@
       "price": "0",
       "priceCurrency": "USD"
     },
-    "image": "https://changelab120.github.io/No-discription/og-image.png",
-    "screenshot": "https://changelab120.github.io/No-discription/og-image.png",
+    "image": "https://changelab120.github.io/No-Algorithm/og-image.png",
+    "screenshot": "https://changelab120.github.io/No-Algorithm/og-image.png",
     "featureList": [
       "Distraction-free YouTube focus player (no recommendations, Shorts, comments or notifications)",
       "Focus lock overlay with open ad-skip area",
@@ -102,9 +102,9 @@
   <!-- Inline SVG sprite (icons) -->
   <svg class="svg-sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
     <symbol id="i-logo" viewBox="0 0 48 48">
-      <rect x="1.5" y="1.5" width="45" height="45" rx="13" fill="#111111" stroke="rgba(255,255,255,.28)" stroke-width="1.5"/>
-      <path d="M12 17.5v-2.5a3 3 0 0 1 3-3h2.5M36 17.5v-2.5a3 3 0 0 0-3-3h-2.5M12 30.5v2.5a3 3 0 0 0 3 3h2.5M36 30.5v2.5a3 3 0 0 1-3 3h-2.5" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
-      <path d="M20.2 16.9v14.2a1 1 0 0 0 1.52.85l11.1-7.1a1 1 0 0 0 0-1.7l-11.1-7.1a1 1 0 0 0-1.52.85Z" fill="#ffffff"/>
+      <rect x="1" y="1" width="46" height="46" rx="12" fill="#FDE047" stroke="rgba(0,0,0,.12)" stroke-width="1"/>
+      <path d="M 24 11.4 A 12.6 12.6 0 1 1 11.4 24" fill="none" stroke="#FF4F1E" stroke-width="3.05" stroke-linecap="butt"/>
+      <polygon points="21.8,20 21.8,28 28.3,24" fill="#111111"/>
     </symbol>
     <symbol id="i-watch" viewBox="0 0 24 24">
       <circle cx="12" cy="12" r="9"/>
@@ -591,7 +591,14 @@
             <input id="feed-input" type="text" placeholder="예: @channel 또는 https://www.youtube.com/@channel" autocomplete="off" autocapitalize="off" spellcheck="false">
             <button type="submit" class="btn btn-primary btn-sm" id="feed-add-btn">등록</button>
           </div>
-          <p class="form-hint">채널 RSS(videos.xml)로 최신 영상을 가져와요 · 쇼츠 제외 · YouTube 방문 없이 동작</p>
+          <p class="form-hint">채널 RSS(videos.xml)로 최신 영상을 가져와요 · YouTube 정책상 최신 15개까지만 제공 · YouTube 방문 없이 동작</p>
+          <div class="feed-toolbar">
+            <div id="feed-shorts-seg" class="seg seg-sm" role="tablist" aria-label="쇼츠 표시">
+              <button type="button" class="seg-btn" data-feed-shorts="0" role="tab" aria-selected="true">쇼츠 제외</button>
+              <button type="button" class="seg-btn" data-feed-shorts="1" role="tab" aria-selected="false">쇼츠 포함</button>
+            </div>
+            <p class="form-hint feed-toolbar-hint">전체 영상은 채널 카드의 '전체 연속 재생'으로 이어 보거나, 설정의 내 YouTube API 키로 '전체 목록 불러오기'를 할 수 있어요 (50개씩).</p>
+          </div>
         </form>
 
         <p id="feed-status" class="feed-status" role="status" hidden></p>
@@ -756,7 +763,7 @@
               <button type="button" class="btn btn-primary" id="search-open-api">API 키 입력하기</button>
               <a class="btn btn-ghost" href="https://console.cloud.google.com/apis/library/youtube.googleapis.com" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>
             </div>
-            <p class="setup-foot">프록시 URL은 <strong>설정 → YouTube 검색 (내 API 키)</strong>에서 입력해요. <strong>키 없이도 아래 검색창에서 먼저 검색해 볼 수 있어요</strong>(공개 Invidious·Piped 대체 서버 자동 시도). 링크 붙여넣기, 공유로 열기, 보관함 시청은 그대로 사용할 수 있어요. 키는 이 기기의 브라우저에만 저장됩니다.</p>
+            <p class="setup-foot">프록시 URL은 <strong>설정 → YouTube 검색 · 채널 전체 목록 (내 API 키)</strong>에서 입력해요. <strong>키 없이도 아래 검색창에서 먼저 검색해 볼 수 있어요</strong>(공개 Invidious·Piped 대체 서버 자동 시도). 링크 붙여넣기, 공유로 열기, 보관함 시청은 그대로 사용할 수 있어요. 키는 이 기기의 브라우저에만 저장됩니다.</p>
           </div>
         </div>
 
@@ -825,6 +832,15 @@
             <h2 class="view-title">설정</h2>
             <p class="view-sub">이 기기에만 저장되는 나만의 집중 환경</p>
           </div>
+        </div>
+
+        <div class="card plans-teaser" id="plans-teaser">
+          <div class="plans-teaser-copy">
+            <span class="plans-eyebrow">요금제 안내</span>
+            <strong>지금은 모든 기능 무료 · FREE ₩0</strong>
+            <small>PLUS(₩3,900/월 예정)는 출시 전 수요를 확인 중이에요. 실제 결제는 아직 없어요.</small>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" id="open-plans-btn" data-open-plans>요금제 보기</button>
         </div>
 
         <div class="settings-group">
@@ -944,12 +960,12 @@
         </div>
 
         <div class="settings-group">
-          <h2 class="settings-group-title">YouTube 검색 (내 API 키)</h2>
+          <h2 class="settings-group-title">YouTube 검색 · 채널 전체 목록 (내 API 키)</h2>
           <div class="card settings-card">
             <div class="set-block">
               <div class="set-row-label">
                 <strong>YouTube Data API v3 키 <span id="api-status" class="status-pill">키 없음</span></strong>
-                <small>검색 탭에서만 사용해요. 키는 이 브라우저(localStorage)에만 저장되고 검색할 때 Google API로만 전송돼요.</small>
+                <small>검색 탭과 구독 피드의 전체 목록 불러오기에 사용해요. 키는 이 브라우저(localStorage)에만 저장되고 Google API로만 전송돼요.</small>
               </div>
               <div class="input-wrap input-key">
                 <label for="settings-api-key" class="sr-only">YouTube Data API v3 키</label>
@@ -1033,7 +1049,7 @@
             <div class="set-row">
               <div class="set-row-label">
                 <strong>개인정보</strong>
-                <small>보관함과 메모는 이 브라우저에만 저장되고 서버로 보내지 않아요. 검색 시에만 입력한 API 키로 Google YouTube API에 직접 요청해요.</small>
+                <small>보관함·메모·설정은 이 브라우저에만 저장되고 서버로 보내지 않아요. 내 API 키를 넣으면 검색과 채널 전체 목록 불러오기에서만 Google YouTube API로 직접 요청해요.</small>
               </div>
             </div>
             <div class="set-row">
@@ -1041,20 +1057,57 @@
                 <strong>피드백 · 버그 제보</strong>
                 <small>쓰다가 불편했던 점이나 추가했으면 하는 기능을 GitHub 이슈로 알려 주세요. 새 탭에서 열려요.</small>
               </div>
-              <a class="pill-btn pill-link" id="feedback-btn" href="https://github.com/changelab120/No-discription/issues/new" target="_blank" rel="noopener noreferrer">
+              <a class="pill-btn pill-link" id="feedback-btn" href="https://github.com/changelab120/No-Algorithm/issues/new" target="_blank" rel="noopener noreferrer">
                 <svg class="ic" aria-hidden="true"><use href="#i-share"></use></svg>피드백 보내기
               </a>
             </div>
             <div class="set-row">
               <div class="set-row-label">
                 <strong>버전</strong>
-                <small>No Algorithm <span id="app-version">1.5.2</span> · 오프라인 지원 PWA</small>
+                <small>No Algorithm <span id="app-version">1.5.3</span> · 오프라인 지원 PWA</small>
               </div>
               <button type="button" class="pill-btn" id="update-app-btn" hidden>업데이트 적용</button>
             </div>
           </div>
         </div>
+
+        <div class="settings-group">
+          <h2 class="settings-group-title">약관 및 개인정보</h2>
+          <div class="card settings-card">
+            <div class="set-row">
+              <div class="set-row-label">
+                <strong>개인정보처리방침</strong>
+                <small>서버·계정 없이 이 브라우저에만 저장해요. 어떤 요청이 어디로 가는지 정리했어요.</small>
+              </div>
+              <button type="button" class="pill-btn" id="open-privacy-btn" data-open-legal="privacy">보기</button>
+            </div>
+            <div class="set-row">
+              <div class="set-row-label">
+                <strong>이용약관</strong>
+                <small>무료 집중 시청 보조 도구로서의 성격, 콘텐츠 권리, 광고 정책을 안내해요.</small>
+              </div>
+              <button type="button" class="pill-btn" id="open-terms-btn" data-open-legal="terms">보기</button>
+            </div>
+            <div class="set-row">
+              <div class="set-row-label">
+                <strong>YouTube API Services 고지</strong>
+                <small>YouTube IFrame Player API 사용과 YouTube 이용약관·Google 개인정보처리방침 적용 안내예요.</small>
+              </div>
+              <button type="button" class="pill-btn" id="open-youtube-btn" data-open-legal="youtube">보기</button>
+            </div>
+          </div>
+        </div>
       </section>
+
+      <footer class="app-footer" aria-label="약관 및 요금제">
+        <nav class="app-footer-links" aria-label="약관 및 요금제">
+          <button type="button" class="footer-link" data-open-plans>요금제</button>
+          <button type="button" class="footer-link" data-open-legal="privacy">개인정보처리방침</button>
+          <button type="button" class="footer-link" data-open-legal="terms">이용약관</button>
+          <button type="button" class="footer-link" data-open-legal="youtube">YouTube API 고지</button>
+        </nav>
+        <p class="app-footer-note">No Algorithm — 무료·무광고 집중 시청 PWA · YouTube API Services 사용 · YouTube는 Google LLC의 상표예요.</p>
+      </footer>
     </main>
 
     <nav class="tabbar" aria-label="하단 메뉴">
@@ -1222,6 +1275,108 @@
         <button type="button" class="btn btn-ghost" data-close-dialog>취소</button>
         <button type="button" class="btn btn-primary btn-grow" id="api-modal-save">저장</button>
       </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-plans" class="sheet plans-sheet" aria-labelledby="dlg-plans-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-plans-title">요금제 안내</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <p class="plans-intro">지금은 모든 기능을 무료로 쓸 수 있어요. PLUS는 출시 전 사전 수요만 확인하고 있고, 결제 기능은 아직 없어요.</p>
+      <div class="plan-grid">
+        <section class="plan-card plan-free" aria-label="FREE 요금제">
+          <div class="plan-head">
+            <div class="plan-name-row"><span class="plan-name">FREE</span><strong class="plan-price">₩0</strong></div>
+            <span class="plan-chip plan-chip-now">현재 제공 중</span>
+          </div>
+          <p class="plan-desc">지금 바로 쓰는 핵심 집중 시청 기능 전부 · 광고 없음</p>
+          <ul class="plan-list">
+            <li>집중 시청 플레이어 — 추천·쇼츠·댓글·알림 없이 고른 영상만</li>
+            <li>YouTube Premium 로그인 시청 지원 (무료 기본)</li>
+            <li>9개 언어 · 다크·라이트·스케치 테마 3종</li>
+            <li>구독 채널 RSS 피드 · 쇼츠 포함/제외 · 채널 전체 연속 재생</li>
+            <li>보관함·폴더·태그·타임스탬프 메모·기록 · 집중 타이머·리워드</li>
+            <li>로컬 백업(JSON 내보내기·가져오기) · 오프라인 PWA</li>
+          </ul>
+        </section>
+        <section class="plan-card plan-plus" aria-label="PLUS 요금제">
+          <div class="plan-head">
+            <div class="plan-name-row"><span class="plan-name">PLUS</span><strong class="plan-price">₩3,900<small>/월</small></strong></div>
+            <span class="plan-chip plan-chip-soon">출시 전 · 사전 수요 확인</span>
+          </div>
+          <p class="plan-desc">출시 예정 초안 가격 — 연간 ₩29,000/년 권장 · 가격은 출시 전에 바뀔 수 있어요</p>
+          <ul class="plan-list">
+            <li>백색소음 · 집중 배경음 믹서</li>
+            <li>기기 간 클라우드 동기화</li>
+            <li>무제한 통계 · 기록</li>
+            <li>대기열 프리셋</li>
+          </ul>
+        </section>
+      </div>
+      <div class="plan-actions">
+        <a class="btn btn-soft btn-sm" id="plans-waitlist-btn" href="https://github.com/changelab120/No-Algorithm/issues/new?title=%5BPLUS%20Waitlist%5D%20PLUS%20%EC%B6%9C%EC%8B%9C%20%EC%95%8C%EB%A6%BC%20%EB%B0%9B%EA%B8%B0&amp;body=PLUS%20%EC%9A%94%EA%B8%88%EC%A0%9C%EA%B0%80%20%EC%B6%9C%EC%8B%9C%EB%90%98%EB%A9%B4%20%EC%95%8C%EB%A0%A4%20%EC%A3%BC%EC%84%B8%EC%9A%94.%0A%0A-%20%EC%93%B0%EB%8A%94%20%EA%B8%B0%EA%B8%B0/%EB%B8%8C%EB%9D%BC%EC%9A%B0%EC%A0%80(%EC%84%A0%ED%83%9D)%3A%0A-%20%EA%B4%80%EC%8B%AC%20%EC%9E%88%EB%8A%94%20%EA%B8%B0%EB%8A%A5(%EC%84%A0%ED%83%9D)%3A%0A%0A%E2%80%BB%20%EC%9D%B4%20%EC%9D%B4%EC%8A%88%EB%A5%BC%20%EC%98%AC%EB%A6%AC%EB%A9%B4%20GitHub%20%EA%B3%84%EC%A0%95%EC%9C%BC%EB%A1%9C%20%EA%B3%B5%EA%B0%9C%EB%90%A0%20%EC%88%98%20%EC%9E%88%EC%96%B4%EC%9A%94." target="_blank" rel="noopener noreferrer">
+          <svg class="ic ic-sm" aria-hidden="true"><use href="#i-bell"></use></svg>PLUS 출시 알림 받기 (GitHub Issues)
+        </a>
+        <button type="button" class="btn btn-ghost btn-sm" data-close-dialog>닫기</button>
+      </div>
+      <p class="form-hint">PLUS 출시 알림은 GitHub 이슈로 접수해요. 이 앱은 이메일을 받지 않고, 결제·카드 정보를 요청하지 않아요. 의견은 피드백 버튼으로 언제든 보내 주세요.</p>
+      <p class="form-hint">YouTube Premium은 Google의 별도 유료 서비스예요. 이 앱의 무료 기능은 계속 무료로 제공할 예정이에요.</p>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-legal" class="sheet legal-sheet" aria-labelledby="dlg-legal-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-legal-title">약관 및 개인정보</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <div class="seg seg-sm legal-seg" id="legal-seg" role="tablist" aria-label="문서 선택">
+        <button type="button" class="seg-btn" data-legal-tab="privacy" role="tab">개인정보처리방침</button>
+        <button type="button" class="seg-btn" data-legal-tab="terms" role="tab">이용약관</button>
+        <button type="button" class="seg-btn" data-legal-tab="youtube" role="tab">YouTube API 고지</button>
+      </div>
+      <article class="legal-panel" data-legal-panel="privacy" hidden>
+        <h3>개인정보처리방침</h3>
+        <p class="legal-meta">최종 업데이트: 2026년 12월 28일 · 요약하면, 계정도 서버도 없고 기록은 이 브라우저에만 저장돼요.</p>
+        <ul class="legal-list">
+          <li>저장하는 것 — 보관함, 영상 메모, 구독 채널과 불러온 목록, 집중 기록·리워드, 테마·언어 같은 설정은 이 브라우저의 localStorage에만 저장되고 운영자 서버로 전송되지 않아요.</li>
+          <li>내 YouTube Data API 키 — 직접 넣은 경우에만 이 브라우저(localStorage)에 저장되고, 검색과 채널 전체 목록 불러오기 때 Google YouTube Data API로만 전송돼요. 백업 파일에는 포함되지 않아요.</li>
+          <li>외부 요청 — 영상 재생은 Google의 YouTube IFrame Player(youtube-nocookie.com), 구독 피드 RSS는 YouTube와 공개 CORS 릴레이를 거쳐 불러와요. 이때 접속 기록(IP·브라우저 정보)은 각 서비스에 전달될 수 있어요.</li>
+          <li>추적 없음 — 이 앱은 자체 광고, 분석 도구, 추적 쿠키를 사용하지 않아요.</li>
+          <li>지우는 방법 — 설정의 모든 데이터 초기화, 또는 브라우저의 사이트 데이터 삭제로 언제든 지울 수 있어요.</li>
+          <li>YouTube·Google 정책 — YouTube 기능을 쓰는 동안 Google 개인정보처리방침(policies.google.com/privacy)이 함께 적용돼요.</li>
+          <li>문의 — GitHub Issues 저장소(changelab120/No-Algorithm)로 보내 주세요.</li>
+        </ul>
+      </article>
+      <article class="legal-panel" data-legal-panel="terms" hidden>
+        <h3>이용약관</h3>
+        <p class="legal-meta">최종 업데이트: 2026년 12월 28일</p>
+        <ul class="legal-list">
+          <li>서비스 성격 — No Algorithm은 개인이 공부·집중 시청을 돕기 위해 만든 무료 보조 도구이며 YouTube·Google과 제휴하거나 후원받지 않아요.</li>
+          <li>콘텐츠 권리 — YouTube 영상의 모든 권리는 원저작자와 YouTube에 있어요. 이 앱은 YouTube 공식 임베드 플레이어로 재생만 하며, 다운로드·복제·재배포 기능은 없어요.</li>
+          <li>광고 — 광고를 강제로 차단하거나 우회하는 기능은 없어요. YouTube Premium의 광고 없는 시청은 본인 Google 계정과 YouTube 약관을 따라요.</li>
+          <li>데이터 보관 — 기록은 기기 브라우저에만 있으므로 기기 변경·브라우저 삭제 전에 백업(JSON 내보내기)을 권장해요. 데이터 손실에 대한 책임은 지지 않아요.</li>
+          <li>요금제 — 안내된 PLUS 요금제는 출시 전 계획이며 실제 결제는 제공되지 않아요. 무료 기능은 계속 무료로 제공할 예정이에요.</li>
+          <li>변경 — 기능과 약관은 필요할 때 바뀔 수 있으며, 중요한 변경은 이 화면에 표시해요.</li>
+        </ul>
+      </article>
+      <article class="legal-panel" data-legal-panel="youtube" hidden>
+        <h3>YouTube API Services 고지</h3>
+        <p class="legal-meta">이 앱은 YouTube API Services(YouTube IFrame Player API 포함)를 사용해요.</p>
+        <ul class="legal-list">
+          <li>본 서비스는 YouTube API Services를 사용하며, 관련 기능은 YouTube 이용약관과 Google 개인정보처리방침의 적용을 받아요.</li>
+          <li><a class="text-link" href="https://www.youtube.com/t/terms" target="_blank" rel="noopener noreferrer">YouTube 이용약관 열기 ↗</a></li>
+          <li><a class="text-link" href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">Google 개인정보처리방침 열기 ↗</a></li>
+          <li>영상 재생은 YouTube 공식 임베드 플레이어를 통해서만 이뤄지고, 영상 콘텐츠는 수정·다운로드·재배포하지 않아요.</li>
+          <li>내 API 키로 불러온 구독 목록·영상 정보는 이 앱 안에서 목록을 보여 주고 재생하는 용도로만 사용해요.</li>
+          <li>YouTube와 Google은 이 앱의 운영자가 아니에요.</li>
+        </ul>
+      </article>
+      <p class="form-hint legal-foot">이 문서들은 현재 기능을 정직하게 설명하는 짧은 요약이에요. 실제 서비스로 확장되면 내용을 더 정비할 예정이에요.</p>
     </div>
   </dialog>
 

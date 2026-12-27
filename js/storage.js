@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.5.2';
+export const APP_VERSION = '1.5.3';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -33,6 +33,7 @@ export function defaultSettings() {
     certFormat: 'story',
     apiKey: '',
     searchProxyUrl: '',
+    feedIncludeShorts: false,
     search: {
       excludeShorts: true,
       length: 'any',
@@ -139,6 +140,7 @@ export function sanitizeSettings(raw) {
     certFormat: CERT_FORMATS_STORED.includes(raw.certFormat) ? raw.certFormat : 'story',
     apiKey: asString(raw.apiKey, 200).trim(),
     searchProxyUrl: sanitizeProxyUrl(raw.searchProxyUrl),
+    feedIncludeShorts: raw.feedIncludeShorts === true,
     search: {
       excludeShorts: search.excludeShorts !== false,
       length: LENGTH_OPTIONS.includes(search.length) ? search.length : 'any',
@@ -299,6 +301,7 @@ export function sanitizeFeed(raw) {
         author: asString(v.author, 120).trim(),
         thumbnail: asString(v.thumbnail, 500).trim(),
         publishedAt: asString(v.publishedAt, 40).trim(),
+        isShort: v.isShort === true,
       });
     }
     channels.push({
@@ -310,7 +313,9 @@ export function sanitizeFeed(raw) {
       thumbnail: asString(item.thumbnail, 500).trim(),
       addedAt: asNumber(item.addedAt, Date.now()),
       lastFetchedAt: asNumber(item.lastFetchedAt, 0),
-      videos: videos.slice(0, 30),
+      apiLoaded: item.apiLoaded === true,
+      apiNextPageToken: asString(item.apiNextPageToken, 400).trim(),
+      videos: videos.slice(0, 500),
     });
     if (channels.length >= 30) break;
   }

@@ -6,12 +6,25 @@
 
 | | |
 | --- | --- |
-| 🌐 **라이브 데모 / Live demo** | https://changelab120.github.io/No-discription/ |
-| 📦 **저장소 / Repository** | https://github.com/changelab120/No-discription |
-| 🐞 **피드백 · 버그 제보 / Feedback** | https://github.com/changelab120/No-discription/issues/new |
+| 🌐 **라이브 데모 / Live demo** | https://changelab120.github.io/No-Algorithm/ |
+| 📦 **저장소 / Repository** | https://github.com/changelab120/No-Algorithm |
+| 🐞 **피드백 · 버그 제보 / Feedback** | https://github.com/changelab120/No-Algorithm/issues/new |
 | 🗂️ **소스 / Source** | 이 폴더 (`index.html` · `css/` · `js/` · `sw.js` · `manifest.webmanifest`) |
 
-빌드 도구(`node`/`npm`)가 필요 없는 **순수 HTML5 + CSS3 + Vanilla JS(ES Modules)** 정적 웹앱이라, 파일을 그대로 정적 호스팅(GitHub Pages 서브패스 `/No-discription/` 포함)에 올리면 바로 동작합니다. 모든 경로는 `./` 상대 경로입니다.
+빌드 도구(`node`/`npm`)가 필요 없는 **순수 HTML5 + CSS3 + Vanilla JS(ES Modules)** 정적 웹앱이라, 파일을 그대로 정적 호스팅(GitHub Pages 서브패스 `/No-Algorithm/` 포함)에 올리면 바로 동작합니다. 모든 경로는 `./` 상대 경로입니다.
+
+---
+
+## v1.5.3 — 주황 아이콘 · 채널 전체 불러오기 · 요금제/약관 안내
+
+- 🧡 **앱 아이콘·헤더 로고 교체 (주황 링)** — 원본 이미지(노란 배경 `#FDE047` + 주황빛 빨강 끊어진 원 `#FF4F1E` + 검정 재생 삼각형 `#111111` + `no algorithm` 워드마크)에서 `icons/icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `icon-maskable-512.png`(같은 노란 패딩, 내용 70%로 축소해 80% 안전 원 안에 완전히 들어감), `favicon-32.png`(심볼 크롭 64×64), `icon.svg`(주황 호+검정 삼각형 벡터), `og-image.png`(좌측 타일만 교체)를 모두 다시 만들었습니다. 헤더 인라인 SVG 로고 `#i-logo`도 노란 둥근 사각형 + 주황 호 + 검정 재생으로 통일해 스케치·라이트·다크 테마 모두에서 보입니다.
+- 📡 **구독 피드: 쇼츠 포함/제외 토글** — YouTube RSS(`videos.xml`)는 정책상 최신 15개만 제공합니다. 이제 RSS의 쇼츠(`/shorts/`, `#shorts`)를 제외하지 않고 `isShort`로 표시해 두고, 피드 상단 **쇼츠 제외 / 쇼츠 포함** 세그먼트로 즉시 바꿔 볼 수 있습니다(기본은 제외, 설정에 저장). 최태성TV(`@bigstarsam`) 실측: RSS 15개 = 일반 6개 + 쇼츠 9개 → 기본 6개, 쇼츠 포함 시 15개(Shorts 배지 9개).
+- ▶️ **전체 연속 재생 (UU 업로드 재생목록, API 키 불필요)** — 채널 ID `UC…`의 앞 두 글자를 `UU…`로 바꾼 **업로드 재생목록**을 YouTube IFrame Player에 `listType=playlist&list=UU…`로 넘겨, API 키 없이 채널 전체를 오래된 순서대로 이어서 재생합니다. 채널 카드의 **전체 연속 재생** 버튼으로 시작하고, 재생 중에는 `재생목록 n/N` 칩과 현재 영상 제목이 갱신되며, 재생된 영상은 보관함(학습 중)에 기록되고 임베드 금지(오류 101/150) 영상은 자동으로 다음 영상으로 넘어갑니다(연속 8개 실패 시 안내). 실측: IFrame API가 최태성TV `UU0MVv0wGYB078pISgHFwhzQ`에서 200개 영상 ID와 제목을 반환(플레이어가 한 번에 불러오는 상한 200개).
+- 📥 **내 YouTube API 키로 채널 전체 목록 불러오기 (50개씩)** — 설정 탭의 **YouTube Data API v3 키**(localStorage에만 저장)를 넣으면 채널 카드의 **전체 목록 불러오기**가 Google `playlistItems.list`를 브라우저에서 직접 호출해 50개씩 불러옵니다. `더 불러오기 (50개씩)`으로 `nextPageToken`을 이어 받고, 끝까지 불러오면 안내를 표시합니다. 키가 없으면 호출하지 않고 안내만 보여 주며, 할당량 초과·잘못된 키·키 제한 오류를 한국어 메시지로 구분합니다.
+- 💳 **요금제 안내 (Plans)** — 설정 화면 맨 위 카드(**요금제 보기**)와 하단 푸터 **요금제**로 여는 시트입니다. **FREE ₩0**(현재 제공 중: 핵심 집중 시청 기능 전부·무광고, YouTube Premium 로그인 시청 지원(무료 기본), 9개 언어·3테마, 구독 피드·전체 연속 재생, 보관함·노트·타이머·리워드, 로컬 백업)와 **PLUS**(출시 전 사전 수요 확인 — ₩3,900/월, 연간 ₩29,000/년 권장 초안: 백색소음·집중 배경음 믹서, 기기 간 클라우드 동기화, 무제한 통계·기록, 대기열 프리셋)를 비교합니다. **실제 결제는 없고, 가짜 결제 폼도 두지 않았습니다.** 출시 알림은 GitHub Issues 새 이슈(제목·본문 미리 채움)로만 접수합니다.
+- 📜 **개인정보처리방침 · 이용약관 · YouTube API Services 고지** — 하단 푸터와 `설정 → 약관 및 개인정보`에서 3개 탭 시트로 엽니다(강제 팝업 없음). 서버·계정 없이 `localStorage`에만 저장한다는 점, API 키는 로컬에만 있고 검색·전체 목록 불러오기 때 Google에만 전송된다는 점, 외부 요청(YouTube IFrame Player `youtube-nocookie.com`·RSS·공개 CORS 릴레이), 추적·자체 광고 없음, 지우는 방법, 콘텐츠 권리·광고 강제 차단 없음, YouTube 이용약관(`https://www.youtube.com/t/terms`)과 Google 개인정보처리방침(`https://policies.google.com/privacy`) 적용을 9개 언어로 정리했습니다.
+- 🌐 **9개 언어** — 새 피드·재생목록·요금제·약관 문구를 ko 포함 9개 언어에 모두 추가했습니다(사전 키 796 → 886개, 8개 로케일 키 세트 동일).
+- 📦 **버전** — `APP_VERSION = 1.5.3`, Service Worker `v1.5.3`.
 
 ---
 
@@ -37,7 +50,7 @@
 - 🌍 **9개 언어 전환 (i18n)** — `ko` 한국어 · `en` English · `zh` 简体中文 · `hi` हिन्दी · `es` Español · `fr` Français · `pt` Português · `ja` 日本語 · `id` Bahasa Indonesia. 헤더의 `🌐 KO ▾` 드롭다운과 **설정 → 화면 → 언어**에서 즉시 전환되며, `<html lang>`·제목·하단 탭·버튼·입력 placeholder·모달·토스트·타이머·리워드·뱃지·칭호·인증카드(Canvas)·마크다운 내보내기·알림·`offline.html`까지 실시간 반영됩니다. 첫 방문 시 `navigator.language`(`ko*`→ko, `zh*`→zh, `hi*`→hi, `es*`→es, `fr*`→fr, `pt*`→pt, `ja*`→ja, `id*`→id, 그 외→**en**)로 자동 선택되고 선택값은 `localStorage`(`no-distraction:lang`)에 저장됩니다. 언어를 바꿔도 시청 기록·구독·노트·스트릭·포인트·테마는 초기화되지 않습니다. 번역 사전은 `js/locales/*.js`(8개 언어 × 796키), 엔진은 `js/i18n.js`.
 - 🏆 **명예의 전당 (Hall of Fame)** — 리워드 화면의 **명예의 전당 열기** 버튼과 **기록 탭** 헤더에서 엽니다. 필터: `🌍 Global` + 9개 언어와 1:1인 9개 월드(`🇰🇷 한국 월드` · `🇬🇧 English` · `🇨🇳 中文` · `🇮🇳 India` · `🇪🇸 Español` · `🇫🇷 Français` · `🇧🇷 Brasil` · `🇯🇵 日本` · `🇮🇩 Indonesia`). GitHub Pages는 서버/DB가 없는 정적 호스팅이므로 **`Preview / Demo data — live sync coming soon`** 배지를 항상 표시하고 데모 데이터임을 분명히 밝힙니다. 내 카드(You)는 이 브라우저 `localStorage`의 실제 기록(집중 시간·연속 기록·포인트)과 닉네임·월드 설정으로 만들어져 해당 월드와 Global에 함께 표시됩니다. 데이터는 어댑터 **`js/leaderboard.js`**(`fetchBoard` / `setLeaderboardAdapter`)로 분리되어 있어 Supabase·Firebase·Cloudflare D1만 연결하면 실시간 글로벌 랭킹으로 전환됩니다.
 - 🔓 **집중 잠금 · 광고 스킵 UX 수정** — ① 잠금 ON/OFF 시 플레이어를 **재로드하지 않습니다**(이전에는 iframe을 다시 만들어 광고가 처음부터 다시 재생됐습니다). 이제 오버레이 CSS만 토글합니다. ② 잠금 중에도 **플레이어 오른쪽 아래 35%×30% 영역에 Skip Ad 컷아웃**이 열려 있어 유튜브의 `광고 건너뛰기` 버튼을 직접 누를 수 있고, 플레이어 우측 상단의 **`광고 스킵용 잠금 해제`** 1탭 토글로 일시 해제/재잠금도 가능합니다. ③ YouTube 자체 광고(2연속 포함)는 공식 정책상 앱에서 강제 차단할 수 없고, 브라우저에 YouTube Premium 계정으로 로그인하면 광고 없이 시청할 수 있다는 안내를 시청 화면·설정에 9개 언어로 표기합니다(광고 우회/차단 기능은 없습니다).
-- 🐞 **피드백 버튼** — 설정 → 앱 → **피드백 · 버그 제보 → 피드백 보내기** (`https://github.com/changelab120/No-discription/issues/new`, 새 탭).
+- 🐞 **피드백 버튼** — 설정 → 앱 → **피드백 · 버그 제보 → 피드백 보내기** (`https://github.com/changelab120/No-Algorithm/issues/new`, 새 탭).
 - 🔎 **무료 SEO 세트** — 최적화 `<title>`/`description`, `canonical`, Open Graph·Twitter Card(`og-image.png` 1200×630), Schema.org `WebApplication` JSON-LD(`price: "0"`, `inLanguage` 9개, `applicationCategory: "ProductivityApplication"`), `robots.txt`, `sitemap.xml`, `<h1>` 1개.
 
 ---
@@ -56,6 +69,8 @@
 | 📚 **로컬 보관함** | 나중에 볼 / 학습 중 / 완료 필터, 폴더·태그 관리, 제목·태그·메모 검색, 이어보기 위치 저장 |
 | 💾 **백업** | JSON 내보내기 / 가져오기(병합·교체). API 키는 백업에 포함되지 않음 |
 | 🔎 **선택형 검색 (BYO API Key)** | 본인의 YouTube Data API v3 키를 입력하면 알고리즘 추천 없이 키워드 검색. 쇼츠(3분 이하) 제외, 길이 필터(4분 미만 / 4~20분 / 20분 이상), 정렬 옵션 |
+| 📡 **구독 피드 · 채널 전체** | 채널 RSS 최신 15개(쇼츠 포함/제외 토글) + **전체 연속 재생**(`UU…` 업로드 재생목록, API 키 불필요) + 내 YouTube API 키로 **전체 목록 불러오기**(50개씩 `더 불러오기`) |
+| 💳 **요금제 · 약관** | 설정 상단 카드·푸터에서 여는 요금제 안내(FREE ₩0 · PLUS 출시 예정 초안, 결제 없음)와 개인정보처리방침·이용약관·YouTube API Services 고지(9개 언어) |
 | 📲 **PWA** | `manifest.webmanifest`, Service Worker(앱 셸 캐싱·오프라인 폴백), Android **Web Share Target**(유튜브 앱 → 공유 → No Algorithm) |
 | 🌗 **테마** | 기본 테마 3종 — **스케치(핸드드로잉, 기본) · 라이트 · 다크**. 설정 탭 세그먼트 또는 상단 헤더 아이콘으로 즉시 전환(선택은 기기에 저장). 초록·말차 계열 색을 모두 빼고 **흑백·회색 톤**만 사용합니다. 스케치·라이트는 순백(`#FFFFFF`) 바탕에 잉크(`#111111`) 윤곽선·검은색 포인트, 스케치 테마는 어떤 박스·카드·버튼에도 빗금(해칭) 그림자 채색을 넣지 않아요 |
 | 📡 **구독 피드 (RSS)** | 유튜브에 접속하지 않고 채널 URL·`@핸들`·채널 ID를 등록하면 공개 `videos.xml` RSS로 최신 영상(쇼츠 제외)을 받아 바로 시청·보관함 저장. CORS는 개인 Cloudflare Worker 프록시 → 직접 → 공개 릴레이 순으로 자동 시도 |

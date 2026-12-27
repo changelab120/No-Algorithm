@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="No Algorithm">
   <title>No Algorithm</title>
-  <rect width="512" height="512" fill="#FEDD2C"/>
-  <path d="M 256.3 62.6 A 193.8 193.8 0 1 1 62.5 256.4" fill="none" stroke="#009C77" stroke-width="47.5" stroke-linecap="butt"/>
+  <rect width="512" height="512" fill="#FDE047"/>
+  <path d="M 256.3 62.6 A 193.8 193.8 0 1 1 62.5 256.4" fill="none" stroke="#FF4F1E" stroke-width="47.5" stroke-linecap="butt"/>
   <polygon points="222.3,194.9 222.3,316.5 321.2,256.0" fill="#111111"/>
 </svg>

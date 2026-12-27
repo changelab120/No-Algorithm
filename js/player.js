@@ -79,6 +79,7 @@ export class FocusPlayer {
 
     this.player = null;
     this.videoId = null;
+    this.playlistId = null;
     this.options = {};
     this.ready = false;
     this.state = 'unstarted';
@@ -92,15 +93,27 @@ export class FocusPlayer {
   }
 
   async load(videoId, options = {}) {
+    return this._load({ videoId }, options);
+  }
+
+  /** Play a whole playlist (e.g. a channel's uploads playlist UU…) without any API key. */
+  async loadPlaylist(playlistId, options = {}) {
+    return this._load({ playlistId: String(playlistId || '') }, options);
+  }
+
+  async _load(target, options = {}) {
     this.destroy();
-    this.videoId = videoId;
+    const playlistId = target.playlistId || null;
+    this.videoId = target.videoId || null;
+    this.playlistId = playlistId;
     this.ready = false;
     this.state = 'unstarted';
     this.lastError = null;
     this.autoplayBlocked = false;
     this.userPaused = false;
     this.options = {
-      startTime: Math.max(0, Math.floor(Number(options.startTime) || 0)),
+      playlist: Boolean(playlistId),
+      startTime: playlistId ? 0 : Math.max(0, Math.floor(Number(options.startTime) || 0)),
       autoplay: options.autoplay !== false,
       rate: Number(options.rate) || 1,
       nativeControls: Boolean(options.nativeControls),
@@ -136,28 +149,34 @@ export class FocusPlayer {
       enablejsapi: 1,
       start: this.options.startTime,
     };
+    if (playlistId) {
+      playerVars.listType = 'playlist';
+      playerVars.list = playlistId;
+    }
     // `origin` must be a real web origin; file:// previews report "null" and
     // would make YouTube ignore every API message instead of loading the player.
     const origin = window.location.origin;
     if (origin && origin !== 'null') playerVars.origin = origin;
 
-    try {
-      this.player = new YT.Player(hostEl, {
-        host: 'https://www.youtube-nocookie.com',
-        videoId,
-        playerVars,
-        events: {
-          onReady: (event) => this._handleReady(event, loadId),
-          onStateChange: (event) => this._handleStateChange(event, loadId),
-          onError: (event) => this._handleError(event, loadId),
-          onAutoplayBlocked: (event) => this._handleAutoplayBlocked(event, loadId),
-          onPlaybackRateChange: (event) => {
-            if (loadId !== this._loadId) return;
-            this.rate = Number(event.data) || 1;
-            this.onRateChange(this.rate);
-          },
+    const playerOptions = {
+      host: 'https://www.youtube-nocookie.com',
+      playerVars,
+      events: {
+        onReady: (event) => this._handleReady(event, loadId),
+        onStateChange: (event) => this._handleStateChange(event, loadId),
+        onError: (event) => this._handleError(event, loadId),
+        onAutoplayBlocked: (event) => this._handleAutoplayBlocked(event, loadId),
+        onPlaybackRateChange: (event) => {
+          if (loadId !== this._loadId) return;
+          this.rate = Number(event.data) || 1;
+          this.onRateChange(this.rate);
         },
-      });
+      },
+    };
+    if (!playlistId) playerOptions.videoId = target.videoId;
+
+    try {
+      this.player = new YT.Player(hostEl, playerOptions);
     } catch (error) {
       this.player = null;
       throw new Error('player-init-failed');
@@ -386,6 +405,47 @@ export class FocusPlayer {
     return this.state;
   }
 
+  /** Current video's data from the IFrame API (playlist mode changes video by itself). */
+  getVideoData() {
+    try {
+      const data = this.player && typeof this.player.getVideoData === 'function' ? this.player.getVideoData() : null;
+      return data && typeof data === 'object' ? data : null;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  getPlaylist() {
+    try {
+      const list = this.player && typeof this.player.getPlaylist === 'function' ? this.player.getPlaylist() : null;
+      return Array.isArray(list) ? list : [];
+    } catch (error) {
+      return [];
+    }
+  }
+
+  getPlaylistIndex() {
+    try {
+      const idx = this.player && typeof this.player.getPlaylistIndex === 'function' ? this.player.getPlaylistIndex() : -1;
+      const num = Number(idx);
+      return Number.isFinite(num) ? num : -1;
+    } catch (error) {
+      return -1;
+    }
+  }
+
+  nextVideo() {
+    this._call('nextVideo');
+  }
+
+  previousVideo() {
+    this._call('previousVideo');
+  }
+
+  playVideoAt(index) {
+    this._call('playVideoAt', index);
+  }
+
   destroy() {
     this._loadId++;
     this._stopTicker();
@@ -404,5 +464,6 @@ export class FocusPlayer {
     }
     if (this.mountEl) this.mountEl.innerHTML = '';
     this.videoId = null;
+    this.playlistId = null;
   }
 }

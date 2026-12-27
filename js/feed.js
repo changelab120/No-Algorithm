@@ -139,7 +139,11 @@ function looksLikeShort(entry) {
   return /#shorts?\b|#쇼츠/i.test(title) || /\/shorts\//i.test(link);
 }
 
-/** Latest uploads of a channel from its public RSS feed (videos.xml), Shorts excluded. */
+/**
+ * Latest uploads of a channel from its public RSS feed (videos.xml).
+ * YouTube caps this feed at the latest 15 entries, so every item is returned
+ * with `isShort` flagged (the UI lets the user include / exclude Shorts).
+ */
 export async function fetchChannelFeed(channelId, { proxyUrl = '' } = {}) {
   const url = `https://www.youtube.com/feeds/videos.xml?channel_id=${encodeURIComponent(channelId)}`;
   const { text, via } = await fetchTextSmart(url, { proxyUrl });
@@ -153,7 +157,7 @@ export async function fetchChannelFeed(channelId, { proxyUrl = '' } = {}) {
   const entries = Array.from(doc.getElementsByTagName('entry'));
   const seen = new Set();
   const items = [];
-  let shortsExcluded = 0;
+  let shortsCount = 0;
   for (const entry of entries) {
     const idNode = localName(entry, 'videoId');
     const id = (idNode?.textContent || '').trim();
@@ -172,14 +176,108 @@ export async function fetchChannelFeed(channelId, { proxyUrl = '' } = {}) {
       publishedAt: (publishedNode?.textContent || '').trim(),
       link: linkNode?.getAttribute('href') || `https://www.youtube.com/watch?v=${id}`,
     };
-    if (looksLikeShort(item)) {
-      shortsExcluded += 1;
-      continue;
-    }
+    item.isShort = looksLikeShort(item);
+    if (item.isShort) shortsCount += 1;
     delete item.link;
     items.push(item);
   }
-  return { title: feedTitle, items: items.slice(0, 20), shortsExcluded, via };
+  return { title: feedTitle, items: items.slice(0, 30), shortsCount, via };
+}
+
+/**
+ * A channel's "uploads" playlist uses the same ID as the channel, with UC… → UU….
+ * The YouTube IFrame Player can play it without any API key
+ * (`listType=playlist&list=UU…`), so a whole channel can be watched in order.
+ */
+export function uploadsPlaylistId(channelId) {
+  const id = String(channelId || '').trim();
+  return /^UC[\w-]{20,}$/.test(id) ? `UU${id.slice(2)}` : '';
+}
+
+function uploadsApiErrorMessage(reason, status) {
+  if (reason === 'keyInvalid' || reason === 'keyExpired' || reason === 'badRequest' || status === 400) {
+    return 'API 키가 올바르지 않아요. 설정 탭에서 키를 확인해 주세요.';
+  }
+  if (reason === 'accessNotConfigured' || reason === 'SERVICE_DISABLED') {
+    return '이 API 키에 YouTube Data API v3가 사용 설정되지 않았어요. Google Cloud Console에서 API를 사용 설정해 주세요.';
+  }
+  if (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded' || reason === 'rateLimitExceeded') {
+    return 'YouTube API 사용 한도를 초과했어요. 잠시 후 또는 내일 다시 시도해 주세요.';
+  }
+  if (reason === 'ipRefererBlocked') {
+    return '이 API 키는 이 사이트 주소에서 사용할 수 없어요. 키 제한의 웹사이트에 배포 주소를 추가해 주세요.';
+  }
+  if (reason === 'playlistNotFound' || status === 404) {
+    return '채널의 업로드 재생목록을 찾지 못했어요.';
+  }
+  if (status === 403) {
+    return '이 API 키로는 채널 목록을 불러올 수 없어요. 키 제한과 YouTube Data API v3 사용 설정을 확인해 주세요.';
+  }
+  return '전체 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.';
+}
+
+/**
+ * One page (up to 50 videos) of a channel's full uploads playlist through the
+ * user's own YouTube Data API v3 key (stored only in this browser's localStorage).
+ * The key is sent straight to googleapis.com — never to any server of this app.
+ */
+export async function fetchChannelUploadsPage(playlistId, { apiKey = '', pageToken = '' } = {}) {
+  const key = String(apiKey || '').trim();
+  if (!key) throw new Error('YouTube Data API 키가 없어요. 설정 탭에서 키를 먼저 넣어 주세요.');
+  if (!/^UU[\w-]{20,}$/.test(String(playlistId || ''))) {
+    throw new Error('채널의 업로드 재생목록을 찾지 못했어요.');
+  }
+  const params = new URLSearchParams({
+    part: 'snippet',
+    playlistId,
+    maxResults: '50',
+    key,
+  });
+  if (pageToken) params.set('pageToken', pageToken);
+  const res = await fetchWithTimeout(
+    `https://www.googleapis.com/youtube/v3/playlistItems?${params.toString()}`,
+    { headers: { Accept: 'application/json' } },
+    12000
+  );
+  let payload = null;
+  try {
+    payload = await res.json();
+  } catch (error) {
+    payload = null;
+  }
+  if (!res.ok || payload?.error) {
+    const reason = payload?.error?.errors?.[0]?.reason || payload?.error?.status || '';
+    throw new Error(uploadsApiErrorMessage(reason, res.status));
+  }
+  const items = [];
+  for (const raw of Array.isArray(payload?.items) ? payload.items : []) {
+    const snippet = raw?.snippet || {};
+    const id = String(snippet?.resourceId?.videoId || '').trim();
+    if (!/^[\w-]{11}$/.test(id)) continue;
+    const title = decodeHtml(snippet.title || '').trim();
+    if (!title) continue;
+    if (/^(Private video|Deleted video|비공개 동영상|삭제된 동영상)$/i.test(title)) continue;
+    const thumbs = snippet.thumbnails || {};
+    const thumb =
+      thumbs.medium?.url || thumbs.high?.url || thumbs.standard?.url || thumbs.default?.url || thumbnailUrl(id);
+    const author = decodeHtml(snippet.videoOwnerChannelTitle || snippet.channelTitle || '')
+      .replace(/\s*-\s*YouTube\s*$/i, '')
+      .trim();
+    items.push({
+      id,
+      title,
+      author,
+      thumbnail: thumb,
+      publishedAt: String(snippet.publishedAt || '').trim(),
+      isShort: false,
+    });
+  }
+  return {
+    items,
+    nextPageToken: String(payload?.nextPageToken || ''),
+    totalResults: Number(payload?.pageInfo?.totalResults) || 0,
+    via: 'api',
+  };
 }
 
 /** Playlist fallback without any API key: public Invidious-compatible JSON endpoints. */

@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://changelab120.github.io/No-discription/sitemap.xml
+Sitemap: https://changelab120.github.io/No-Algorithm/sitemap.xml

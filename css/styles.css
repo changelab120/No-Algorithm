@@ -3860,6 +3860,67 @@ dialog.sheet.sheet-sm {
   font-size: 11.5px;
 }
 
+/* v1.5.3 — feed shorts toggle, full-channel tools (UU playlist / API pages) */
+.feed-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.feed-toolbar .seg {
+  flex-shrink: 0;
+}
+.feed-toolbar-hint {
+  flex: 1 1 200px;
+  margin: 0;
+  line-height: 1.5;
+}
+.feed-channel-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 8px;
+}
+.feed-channel-tools .feed-tool-btn {
+  min-height: 38px;
+  padding: 0 12px;
+  font-size: 12px;
+}
+.feed-channel-note {
+  margin: 0 0 6px;
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.45;
+}
+.feed-short-tag {
+  display: inline-block;
+  padding: 1px 5px;
+  margin-right: 2px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 10px;
+  font-weight: 750;
+  line-height: 1.3;
+  vertical-align: middle;
+}
+.feed-more-btn {
+  width: 100%;
+  margin-top: 8px;
+  justify-content: center;
+}
+.chip-playlist {
+  background: var(--surface-2);
+  color: var(--text-2);
+  border-color: var(--border);
+}
+[data-theme="sketch"] .feed-short-tag {
+  border: 1.5px solid #111111;
+  background: #ffffff;
+  color: #111111;
+}
+
 /* Rewards dialog */
 .rw-grid {
   display: grid;
@@ -5563,4 +5624,239 @@ html[lang="ko"][data-theme="sketch"] textarea {
     "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* ==========================================================================
+   v1.5.3 — plans teaser / pricing sheet / legal sheet / footer
+   ========================================================================== */
+.plans-teaser {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+  border-radius: 18px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.plans-teaser-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.plans-eyebrow {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  color: var(--accent);
+}
+.plans-teaser-copy strong {
+  font-size: 14px;
+  font-weight: 750;
+}
+.plans-teaser-copy small {
+  font-size: 11.5px;
+  color: var(--text-3);
+  line-height: 1.45;
+}
+.plans-teaser .btn {
+  flex-shrink: 0;
+}
+
+.plans-intro {
+  margin: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text-3);
+  word-break: keep-all;
+}
+.plan-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+}
+@media (min-width: 560px) {
+  .plan-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+.plan-card {
+  padding: 14px;
+  border-radius: 18px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+}
+.plan-card.plan-plus {
+  background: var(--surface-2);
+}
+.plan-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.plan-name-row {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.plan-name {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  color: var(--text-2);
+}
+.plan-price {
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+.plan-price small {
+  font-size: 11.5px;
+  font-weight: 650;
+  color: var(--text-3);
+}
+.plan-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: 999px;
+  font-size: 10.5px;
+  font-weight: 750;
+  border: 1px solid var(--border);
+}
+.plan-chip-now {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent-border);
+}
+.plan-chip-soon {
+  background: var(--surface-2);
+  color: var(--text-2);
+}
+.plan-desc {
+  margin: 8px 0;
+  font-size: 12px;
+  color: var(--text-2);
+  line-height: 1.5;
+}
+.plan-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text);
+}
+.plan-list li::marker {
+  color: var(--text-3);
+}
+.plan-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+}
+.plan-actions .btn {
+  min-height: 42px;
+}
+.plans-sheet .form-hint {
+  margin: 10px 0 0;
+}
+
+.legal-seg {
+  margin-bottom: 12px;
+}
+.legal-panel h3 {
+  margin: 2px 0 4px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.legal-meta {
+  margin: 0 0 10px;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+.legal-list {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.legal-list .text-link {
+  font-weight: 700;
+}
+.legal-foot {
+  margin-top: 12px;
+}
+
+.app-footer {
+  margin: 26px 0 8px;
+  padding: 14px 4px 4px;
+  border-top: 1px dashed var(--border);
+  text-align: center;
+}
+.app-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 6px;
+}
+.footer-link {
+  min-height: 36px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--border-strong);
+}
+.footer-link:hover {
+  color: var(--text);
+}
+.app-footer-note {
+  margin: 6px 0 0;
+  font-size: 10.5px;
+  color: var(--text-3);
+  line-height: 1.5;
+}
+
+[data-theme="sketch"] .plans-teaser {
+  border: 2px solid #111111;
+  box-shadow: none;
+  background: #ffffff;
+}
+[data-theme="sketch"] .plan-card {
+  border: 2px solid #111111;
+  background: #ffffff;
+}
+[data-theme="sketch"] .plan-card.plan-plus {
+  background: #f7f7f8;
+}
+[data-theme="sketch"] .plan-chip {
+  border: 1.5px solid #111111;
+  background: #ffffff;
+  color: #111111;
+}
+[data-theme="sketch"] .footer-link {
+  color: #111111;
+  text-decoration-color: #111111;
 }
