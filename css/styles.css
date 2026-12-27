@@ -5546,3 +5546,21 @@ html[lang="ja"] *, html[lang="zh-CN"] * { word-break: normal !important; }
   max-width: none;
   min-width: 0;
 }
+
+/* ==========================================================================
+   v1.5.2 — Korean + sketch theme: clean Korean gothic type
+   The Korean UI must never fall back to a bitmap/pixel font (e.g. Unifont)
+   while the Pretendard web font is still loading or unavailable, so the
+   Korean sketch theme pins a crisp Korean gothic stack. Other languages and
+   the dark / light themes keep their existing body typeface untouched.
+   ========================================================================== */
+html[lang="ko"][data-theme="sketch"] body,
+html[lang="ko"][data-theme="sketch"] button,
+html[lang="ko"][data-theme="sketch"] input,
+html[lang="ko"][data-theme="sketch"] select,
+html[lang="ko"][data-theme="sketch"] textarea {
+  font-family: "Pretendard Variable", Pretendard, "Noto Sans KR", "Noto Sans CJK KR",
+    "Apple SD Gothic Neo", "Malgun Gothic", system-ui, -apple-system, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}

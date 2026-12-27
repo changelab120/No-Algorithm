@@ -15,6 +15,14 @@
 
 ---
 
+## v1.5.2 — 새 앱 아이콘 · 한국어 스케치 테마 깔끔한 폰트
+
+- 🎨 **앱 아이콘 교체** — 노란 배경(`#FEDD2C`) + 청록색 끊어진 원(`#009C77`) + 검정 재생 삼각형 + `no algorithm` 워드마크 디자인으로 `icons/icon-512.png`, `icon-192.png`, `icon-maskable-512.png`(80% 안전 영역 + 같은 노란색 패딩), `apple-touch-icon.png`, `favicon-32.png`, `icon.svg`와 `og-image.png`를 새로 만들었습니다. 작은 파비콘은 심볼(청록 원+검정 재생)만으로 크게 배치해 가독성을 지켰습니다.
+- ✍️ **한국어 + 스케치 테마 폰트** — `html[lang="ko"][data-theme="sketch"]`에서만 Pretendard → Noto Sans KR/CJK KR → Apple SD Gothic Neo → Malgun Gothic 순의 깔끔한 한글 고딕 스택을 명시해 픽셀(비트맵) 폴백을 막았습니다. 다른 언어·다크·라이트 테마는 그대로입니다.
+- 📦 **버전** — `APP_VERSION = 1.5.2`, Service Worker `v1.5.2`.
+
+---
+
 ## v1.5.1 — 브랜드명 변경: No Algorithm
 
 - ✏️ **브랜드명 교체** — 앱 이름을 **No Distraction → No Algorithm**으로 바꿨습니다. `<title>`·메타·Open Graph·Twitter Card·JSON-LD·헤더·푸터·`manifest.webmanifest`·`offline.html`·9개 언어 UI 문구(i18n)·인증 카드 워터마크/타이틀·마크다운 내보내기 제목·공유 문구·`og-image.png`까지 모두 반영했습니다.
