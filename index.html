@@ -586,10 +586,16 @@
 
         <form id="feed-form" class="card feed-form" novalidate>
           <label for="feed-input" class="field-label">채널 URL · @핸들 · 채널 ID</label>
-          <div class="input-wrap">
+          <div class="input-wrap feed-input-wrap">
             <span class="input-icon" aria-hidden="true"><svg class="ic"><use href="#i-rss"></use></svg></span>
-            <input id="feed-input" type="text" placeholder="예: @channel 또는 https://www.youtube.com/@channel" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <textarea id="feed-input" rows="1" placeholder="예: https://youtube.com/@channel · 여러 개는 줄바꿈이나 쉼표로 구분" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
             <button type="submit" class="btn btn-primary btn-sm" id="feed-add-btn">등록</button>
+          </div>
+          <p class="form-hint">여러 채널을 한 번에: 줄바꿈·쉼표로 구분해 붙여넣고 등록(Enter)하면 순서대로 자동 등록해요.</p>
+          <div class="feed-import-row">
+            <button type="button" id="feed-import-btn" class="mini-btn"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-rss"></use></svg>CSV·OPML 구독 목록 불러오기</button>
+            <input type="file" id="feed-import-file" accept=".csv,.opml,.xml,.txt,text/csv,text/xml,text/plain" hidden>
+            <p class="form-hint">YouTube에서 내보낸 subscriptions.csv, 다른 앱의 OPML·TXT 목록도 가져올 수 있어요.</p>
           </div>
           <p class="form-hint">채널 RSS(videos.xml)로 최신 영상을 가져와요 · YouTube 정책상 최신 15개까지만 제공 · YouTube 방문 없이 동작</p>
           <div class="feed-toolbar">
@@ -1064,7 +1070,7 @@
             <div class="set-row">
               <div class="set-row-label">
                 <strong>버전</strong>
-                <small>No Algorithm <span id="app-version">1.5.3</span> · 오프라인 지원 PWA</small>
+                <small>No Algorithm <span id="app-version">1.5.4</span> · 오프라인 지원 PWA</small>
               </div>
               <button type="button" class="pill-btn" id="update-app-btn" hidden>업데이트 적용</button>
             </div>

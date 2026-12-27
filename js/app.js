@@ -62,6 +62,7 @@ import {
 } from './rewards.js';
 import {
   parseChannelReference,
+  parseBulkChannelInput,
   resolveChannel,
   fetchChannelFeed,
   fetchChannelUploadsPage,
@@ -2792,8 +2793,12 @@ function mergeChannelVideos(channel, rssItems) {
   channel.videos = [...mapped, ...kept].slice(0, 500);
 }
 
-async function fetchAndStoreChannel({ channelId, title = '', handle = '', input = '' }) {
-  const feed = await fetchChannelFeed(channelId, { proxyUrl: data.settings.searchProxyUrl });
+async function fetchAndStoreChannel({ channelId, title = '', handle = '', input = '', apiKey = '', preferApi = false }) {
+  const feed = await fetchChannelFeed(channelId, {
+    proxyUrl: data.settings.searchProxyUrl,
+    apiKey,
+    preferApi,
+  });
   const now = Date.now();
   let channel = data.feed.channels.find((c) => c.channelId === channelId);
   if (!channel) {
@@ -2807,14 +2812,18 @@ async function fetchAndStoreChannel({ channelId, title = '', handle = '', input 
       addedAt: now,
       lastFetchedAt: now,
       videos: [],
-      apiLoaded: false,
-      apiNextPageToken: '',
+      apiLoaded: Boolean(feed.apiLoaded),
+      apiNextPageToken: feed.nextPageToken || '',
     };
     data.feed.channels.unshift(channel);
   }
   if (!channel.title) channel.title = feed.title || title || channel.handle || channelId;
   if (handle && !channel.handle) channel.handle = handle;
   if (input) channel.input = input;
+  if (feed.apiLoaded) {
+    channel.apiLoaded = true;
+    if (feed.nextPageToken) channel.apiNextPageToken = feed.nextPageToken;
+  }
   if (channel.apiLoaded) mergeChannelVideos(channel, feed.items);
   else channel.videos = mapFeedItems(feed.items);
   channel.lastFetchedAt = now;
@@ -2831,8 +2840,14 @@ function channelFeedCounts(feed) {
 async function refreshFeedChannel(channelId) {
   const channel = data.feed.channels.find((c) => c.channelId === channelId);
   if (!channel) return false;
-  const feed = await fetchChannelFeed(channelId, { proxyUrl: data.settings.searchProxyUrl });
-  if (channel.apiLoaded) mergeChannelVideos(channel, feed.items);
+  const apiKey = String(data.settings.apiKey || '').trim();
+  const feed = await fetchChannelFeed(channelId, { proxyUrl: data.settings.searchProxyUrl, apiKey });
+  const wasApi = Boolean(channel.apiLoaded);
+  if (feed.apiLoaded) {
+    channel.apiLoaded = true;
+    if (feed.nextPageToken) channel.apiNextPageToken = feed.nextPageToken;
+  }
+  if (wasApi || feed.apiLoaded) mergeChannelVideos(channel, feed.items);
   else channel.videos = mapFeedItems(feed.items);
   if (!channel.title) channel.title = feed.title || channel.channelId;
   channel.lastFetchedAt = Date.now();
@@ -2889,6 +2904,44 @@ async function loadChannelAllVideos(channelId, { append = false } = {}) {
   }
 }
 
+function setFeedBusyUi(busy) {
+  if (els.feedAddBtn) els.feedAddBtn.disabled = busy;
+  if (els.feedImportBtn) els.feedImportBtn.disabled = busy;
+}
+
+function autosizeFeedInput() {
+  const el = els.feedInput;
+  if (!el) return;
+  el.style.height = 'auto';
+  const next = Math.min(Math.max(el.scrollHeight || 42, 42), 168);
+  el.style.height = `${next}px`;
+}
+
+/** One channel: resolve → fetch → store. Throws Error with the precise cause. */
+async function registerChannelEntry(rawInput, { refreshDuplicate = true } = {}) {
+  const raw = String(rawInput || '').trim();
+  const apiKey = String(data.settings.apiKey || '').trim();
+  const resolved = await resolveChannel(raw, { proxyUrl: data.settings.searchProxyUrl, apiKey });
+  const existing = data.feed.channels.find((c) => c.channelId === resolved.channelId);
+  if (existing) {
+    if (refreshDuplicate) {
+      await refreshFeedChannel(resolved.channelId);
+      renderFeed();
+    }
+    return { status: 'duplicate', channel: existing, title: existing.title || existing.channelId };
+  }
+  const { channel, feed } = await fetchAndStoreChannel({
+    channelId: resolved.channelId,
+    title: resolved.title,
+    handle: resolved.handle || parseChannelReference(raw)?.handle || '',
+    input: raw,
+    apiKey,
+    preferApi: Boolean(apiKey),
+  });
+  renderFeed();
+  return { status: 'added', channel, feed };
+}
+
 async function addChannelFromInput(rawInput) {
   if (feedBusy) return false;
   const raw = String(rawInput || '').trim();
@@ -2897,43 +2950,129 @@ async function addChannelFromInput(rawInput) {
     return false;
   }
   feedBusy = true;
+  setFeedBusyUi(true);
   setFeedStatus('채널을 확인하고 최신 영상을 불러오는 중…');
   try {
-    const resolved = await resolveChannel(raw, { proxyUrl: data.settings.searchProxyUrl });
-    const existing = data.feed.channels.find((c) => c.channelId === resolved.channelId);
-    if (existing) {
-      await refreshFeedChannel(resolved.channelId);
-      renderFeed();
-      setFeedStatus(`이미 등록된 채널이에요. 최신 영상으로 새로고침했어요. (${existing.title || existing.channelId})`, 'success');
-      feedBusy = false;
+    const result = await registerChannelEntry(raw);
+    if (result.status === 'duplicate') {
+      setFeedStatus(
+        tr('이미 등록된 채널이에요. 최신 영상으로 새로고침했어요. ({0})', [result.title]),
+        'success'
+      );
       return true;
     }
-    const { channel, feed } = await fetchAndStoreChannel({
-      channelId: resolved.channelId,
-      title: resolved.title,
-      handle: resolved.handle || parseChannelReference(raw)?.handle || '',
-      input: raw,
-    });
-    renderFeed();
+    const { channel, feed } = result;
     const counts = channelFeedCounts(feed);
-    const hidden = data.settings.feedIncludeShorts ? 0 : counts.shorts;
-    const shown = data.settings.feedIncludeShorts ? counts.total : counts.regular;
-    const suffix = hidden ? ` · ${tr('쇼츠 {0}개 숨김', [hidden])}` : '';
-    setFeedStatus(
-      `${tr("'{0}' 채널을 등록했어요 · 새 영상 {1}개{2}", [channel.title || channel.channelId, shown, suffix])} · ${tr(
-        'RSS는 YouTube 정책상 최신 {0}개까지만 제공돼요. [전체 연속 재생]으로 채널 전체를 이어 볼 수 있어요.',
-        [counts.total]
-      )}`,
-      'success'
-    );
+    if (feed?.apiLoaded) {
+      setFeedStatus(
+        tr("'{0}' 채널을 등록했어요 · 내 YouTube API 키로 영상 {1}개를 불러왔어요.", [
+          channel.title || channel.channelId,
+          counts.total,
+        ]),
+        'success'
+      );
+    } else {
+      const hidden = data.settings.feedIncludeShorts ? 0 : counts.shorts;
+      const shown = data.settings.feedIncludeShorts ? counts.total : counts.regular;
+      const suffix = hidden ? ` · ${tr('쇼츠 {0}개 숨김', [hidden])}` : '';
+      setFeedStatus(
+        `${tr("'{0}' 채널을 등록했어요 · 새 영상 {1}개{2}", [channel.title || channel.channelId, shown, suffix])} · ${tr(
+          'RSS는 YouTube 정책상 최신 {0}개까지만 제공돼요. [전체 연속 재생]으로 채널 전체를 이어 볼 수 있어요.',
+          [counts.total]
+        )}`,
+        'success'
+      );
+    }
     toast('구독 채널을 추가했어요.', { type: 'success', duration: 2400 });
-    feedBusy = false;
     return true;
   } catch (error) {
-    setFeedStatus(error?.message || '채널을 불러오지 못했어요.', 'error');
+    setFeedStatus(error?.message || tr('채널을 불러오지 못했어요.'), 'error');
+    return false;
+  } finally {
     feedBusy = false;
+    setFeedBusyUi(false);
+  }
+}
+
+/** Register several channels pasted at once (newline / comma / CSV / OPML). */
+async function addChannelsFromInput(rawInput) {
+  if (feedBusy) return false;
+  const entries = parseBulkChannelInput(rawInput);
+  if (!entries.length) {
+    const raw = String(rawInput || '').trim();
+    if (!raw) {
+      toast('채널 주소나 @핸들을 입력해 주세요.', { duration: 2000 });
+      return false;
+    }
+    setFeedStatus(
+      tr('채널 주소를 알아보지 못했어요. @핸들, https://youtube.com/@핸들, 또는 UC로 시작하는 채널 ID를 넣어 주세요.'),
+      'error'
+    );
     return false;
   }
+  if (entries.length === 1) return addChannelFromInput(entries[0].input);
+
+  feedBusy = true;
+  setFeedBusyUi(true);
+  const out = { added: [], duplicate: [], failed: [] };
+  try {
+    for (let i = 0; i < entries.length; i += 1) {
+      const entry = entries[i];
+      const label = entry.input.length > 44 ? `${entry.input.slice(0, 44)}…` : entry.input;
+      setFeedStatus(tr('{0}/{1} 등록 중… ({2})', [i + 1, entries.length, label]));
+      try {
+        const result = await registerChannelEntry(entry.input, { refreshDuplicate: false });
+        if (result.status === 'duplicate') out.duplicate.push(result.title || entry.input);
+        else out.added.push(result.channel.title || entry.input);
+      } catch (error) {
+        out.failed.push({ input: entry.input, reason: error?.message || tr('채널을 불러오지 못했어요.') });
+      }
+      if (i < entries.length - 1) await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  } finally {
+    feedBusy = false;
+    setFeedBusyUi(false);
+  }
+  renderFeed();
+  const parts = [];
+  if (out.added.length) parts.push(tr('{0}개 등록 성공', [out.added.length]));
+  if (out.duplicate.length) parts.push(tr('{0}개 이미 등록됨', [out.duplicate.length]));
+  if (out.failed.length) parts.push(tr('{0}개 실패', [out.failed.length]));
+  const lines = [tr('일괄 등록 결과 · {0}', [parts.join(' · ')])];
+  if (out.added.length) lines.push(`✅ ${out.added.join(', ')}`);
+  if (out.duplicate.length) lines.push(`↻ ${out.duplicate.join(', ')}`);
+  for (const f of out.failed) lines.push(`⚠️ ${f.input} — ${f.reason}`);
+  setFeedStatus(lines.join('\n'), out.failed.length ? 'error' : 'success');
+  toast(lines[0], { type: out.failed.length ? 'warn' : 'success', duration: 3400 });
+  if (els.feedInput) {
+    els.feedInput.value = out.failed.map((f) => f.input).join('\n');
+    autosizeFeedInput();
+  }
+  return out.failed.length === 0;
+}
+
+/** Lightweight YouTube subscriptions.csv / OPML / TXT import → same bulk pipeline. */
+async function importChannelListFile(file) {
+  if (!file || feedBusy) return;
+  let text = '';
+  try {
+    text = await file.text();
+  } catch (error) {
+    setFeedStatus(tr('파일을 읽지 못했어요.'), 'error');
+    return;
+  }
+  const entries = parseBulkChannelInput(text);
+  if (!entries.length) {
+    setFeedStatus(
+      tr('파일에서 채널 주소를 찾지 못했어요. YouTube 구독 CSV나 OPML 파일인지 확인해 주세요.'),
+      'error'
+    );
+    return;
+  }
+  if (els.feedInput) els.feedInput.value = entries.map((e) => e.input).join('\n');
+  autosizeFeedInput();
+  toast(tr('파일에서 채널 {0}개를 찾았어요.', [entries.length]), { type: 'success', duration: 2600 });
+  await addChannelsFromInput(els.feedInput.value);
 }
 
 async function refreshAllFeeds() {
@@ -2976,11 +3115,14 @@ async function subscribeFromSearch(channelId, channelTitle) {
   }
   toast(`'${channelTitle || '채널'}' 구독 중…`, { duration: 1800 });
   try {
+    const apiKey = String(data.settings.apiKey || '').trim();
     const { channel, feed } = await fetchAndStoreChannel({
       channelId,
       title: channelTitle,
       handle: '',
       input: channelTitle || channelId,
+      apiKey,
+      preferApi: Boolean(apiKey),
     });
     renderSearchResults();
     renderFeed();
@@ -4998,8 +5140,36 @@ function wireEvents() {
   if (els.feedForm) {
     els.feedForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const ok = await addChannelFromInput(els.feedInput.value);
-      if (ok) els.feedInput.value = '';
+      if (feedBusy) return;
+      const raw = els.feedInput.value;
+      const entryCount = parseBulkChannelInput(raw).length;
+      const ok = await addChannelsFromInput(raw);
+      if (ok && entryCount <= 1 && els.feedInput.value.trim() === raw.trim()) {
+        els.feedInput.value = '';
+        autosizeFeedInput();
+      }
+    });
+  }
+  if (els.feedInput) {
+    // Enter registers immediately (even in the bulk textarea); Shift+Enter adds a new line.
+    els.feedInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+        event.preventDefault();
+        if (!els.feedForm) return;
+        if (typeof els.feedForm.requestSubmit === 'function') els.feedForm.requestSubmit();
+        else els.feedForm.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
+      }
+    });
+    els.feedInput.addEventListener('input', autosizeFeedInput);
+  }
+  if (els.feedImportBtn && els.feedImportFile) {
+    els.feedImportBtn.addEventListener('click', () => {
+      if (!feedBusy) els.feedImportFile.click();
+    });
+    els.feedImportFile.addEventListener('change', async () => {
+      const file = els.feedImportFile.files && els.feedImportFile.files[0];
+      els.feedImportFile.value = '';
+      if (file) await importChannelListFile(file);
     });
   }
   if (els.feedRefreshAll) els.feedRefreshAll.addEventListener('click', refreshAllFeeds);
@@ -5337,6 +5507,8 @@ function cacheElements() {
     feedForm: 'feed-form',
     feedInput: 'feed-input',
     feedAddBtn: 'feed-add-btn',
+    feedImportBtn: 'feed-import-btn',
+    feedImportFile: 'feed-import-file',
     feedRefreshAll: 'feed-refresh-all',
     feedShortsSeg: 'feed-shorts-seg',
     feedStatus: 'feed-status',

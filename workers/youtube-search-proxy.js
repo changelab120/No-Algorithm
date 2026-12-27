@@ -93,7 +93,7 @@ async function handleApi(request, url, env) {
 
   const allowed = new Set([
     'part', 'type', 'q', 'maxResults', 'order', 'regionCode', 'relevanceLanguage',
-    'videoDuration', 'id', 'playlistId', 'pageToken', 'channelId', 'forUsername', 'eventType',
+    'videoDuration', 'id', 'playlistId', 'pageToken', 'channelId', 'forUsername', 'forHandle', 'eventType',
   ]);
   const params = new URLSearchParams();
   for (const [k, v] of url.searchParams.entries()) {

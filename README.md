@@ -15,6 +15,20 @@
 
 ---
 
+## v1.5.4 — 채널 등록 오류 수정 · 한 번에 여러 채널 일괄 등록
+
+- 🛠️ **채널 등록 오류의 실제 원인** — 주소 파싱(`https://youtube.com/@handle?si=…`, `www.` 없음, `m.youtube.com`, `/videos`, `@handle`, `UC…`)은 정상이었지만, v1.5.3이 쓰던 공개 CORS 릴레이 3곳이 **모두 죽어 있었습니다**. 2026-12-28 실측: `api.allorigins.win/raw`·`/get` → HTTP 500·502·520·타임아웃 반복, `api.codetabs.com/v1/proxy` → 521, `corsproxy.io` → 401 `A valid API key is required`. 그래서 주소가 맞아도 항상 "피드를 불러오지 못했어요. 설정에서 Cloudflare Worker 프록시 URL을…"만 떴습니다.
+- 🔁 **살아 있는 릴레이로 교체(실측 200 OK만)** — 1순위 `https://proxy.cors.dev/<URL>`(키 불필요, GET/HEAD, 600 req/min/IP, 6 MiB, 30 s 상한 — YouTube RSS 25 KB·채널 HTML 1.37 MB 모두 200 OK·ACAO 확인), 2순위 `api.rss2json.com/v1/api.json?rss_url=…`(YouTube 채널 페이지 URL도 변환해 `feed.link`의 `/channel/UC…`로 핸들을 확인 — 200 OK), 3순위 Piped API(`pipedapi.ducks.party/channel/UC…` — 200 OK, CORS `*`), 마지막으로 내 YouTube Data API 키. 죽은 프록시는 폴백에서도 제거했습니다.
+- 💬 **정확한 원인별 오류 메시지** — 잘못된 주소(지원 형식 안내) · 존재하지 않는 채널(404 → "채널을 찾지 못했어요") · 공개 릴레이 장애(어느 릴레이가 어떤 사유로 실패했는지 `cors.dev: HTTP 500`처럼 표시 + API 키 안내) · 내 API 키 오류(키·사용 설정·사이트 제한·할당량별 문구)를 구분합니다(9개 언어).
+- 📚 **여러 채널 한 번에 등록(일괄 등록)** — 입력창을 여러 줄 `<textarea>`로 바꿨습니다. 한 줄에 하나씩 또는 쉼표로 구분해 붙여넣고 **등록(Enter)**을 누르면 `1/3 등록 중… (주소)` 진행을 보여 주며 순서대로 자동 등록합니다(1개만 넣어도 기존처럼 Enter로 바로 등록, Shift+Enter는 줄바꿈). 결과는 `일괄 등록 결과 · 2개 등록 성공 · 1개 이미 등록됨 · 1개 실패`와 항목별 성공·중복·실패 원인으로 표시하고, 실패한 주소는 입력창에 남겨 재시도할 수 있게 했습니다.
+- 📄 **YouTube 구독 목록 CSV·OPML 불러오기** — `CSV·OPML 구독 목록 불러오기` 버튼으로 YouTube Takeout `subscriptions.csv`(Channel Id, Channel Url, Channel Title), OPML(`xmlUrl=…channel_id=UC…`), TXT를 읽어 같은 일괄 등록으로 넘깁니다. CSV/OPML에 채널 ID(`UC…`)가 있으면 페이지 확인 없이 바로 등록하고, 중복은 다시 가져오지 않고 "이미 등록됨"으로 셉니다.
+- 🔑 **내 YouTube API 키가 있으면 릴레이 없이 바로 등록** — `channels.list?part=snippet&forHandle=@handle`로 `UC…` ID와 제목을 확인한 뒤 `playlistItems.list`(업로드 재생목록 `UU…`, 50개씩)로 영상 목록을 채우는 경로를 추가했습니다(키는 브라우저에서 googleapis.com으로만 전송). 키 오류는 정확한 사유로 알려 줍니다. Worker 프록시의 허용 파라미터에 `forHandle`도 추가했습니다.
+- 🧪 **실측 검증** — 윤정님이 보내온 `https://youtube.com/@hyjaeho?si=0EdKB-mFsD2wvQNM` → `양재호`(`UClVEqUPpZFa082_0gJTW9Nw`, 일반 7 + 쇼츠 8), `https://youtube.com/@bigstarsam?si=Mzv8XgVZ9H7S1YSu` → `최태성TV`(`UC0MVv0wGYB078pISgHFwhzQ`) 등록 성공. 두 주소를 한 번에 붙여넣은 일괄 등록도 실제 네트워크에서 성공했습니다(성공·중복·실패 혼합 테스트 포함, 콘솔 오류·404 0건).
+- 🌐 **9개 언어** — 새 안내·오류·일괄 등록 문구를 ko 포함 9개 언어에 추가했습니다(사전 키 886 → 904개, 8개 로케일 키 세트 동일).
+- 📦 **버전** — `APP_VERSION = 1.5.4`, Service Worker `v1.5.4`.
+
+---
+
 ## v1.5.3 — 주황 아이콘 · 채널 전체 불러오기 · 요금제/약관 안내
 
 - 🧡 **앱 아이콘·헤더 로고 교체 (주황 링)** — 원본 이미지(노란 배경 `#FDE047` + 주황빛 빨강 끊어진 원 `#FF4F1E` + 검정 재생 삼각형 `#111111` + `no algorithm` 워드마크)에서 `icons/icon-512.png`, `icon-192.png`, `apple-touch-icon.png`, `icon-maskable-512.png`(같은 노란 패딩, 내용 70%로 축소해 80% 안전 원 안에 완전히 들어감), `favicon-32.png`(심볼 크롭 64×64), `icon.svg`(주황 호+검정 삼각형 벡터), `og-image.png`(좌측 타일만 교체)를 모두 다시 만들었습니다. 헤더 인라인 SVG 로고 `#i-logo`도 노란 둥근 사각형 + 주황 호 + 검정 재생으로 통일해 스케치·라이트·다크 테마 모두에서 보입니다.
@@ -73,7 +87,7 @@
 | 💳 **요금제 · 약관** | 설정 상단 카드·푸터에서 여는 요금제 안내(FREE ₩0 · PLUS 출시 예정 초안, 결제 없음)와 개인정보처리방침·이용약관·YouTube API Services 고지(9개 언어) |
 | 📲 **PWA** | `manifest.webmanifest`, Service Worker(앱 셸 캐싱·오프라인 폴백), Android **Web Share Target**(유튜브 앱 → 공유 → No Algorithm) |
 | 🌗 **테마** | 기본 테마 3종 — **스케치(핸드드로잉, 기본) · 라이트 · 다크**. 설정 탭 세그먼트 또는 상단 헤더 아이콘으로 즉시 전환(선택은 기기에 저장). 초록·말차 계열 색을 모두 빼고 **흑백·회색 톤**만 사용합니다. 스케치·라이트는 순백(`#FFFFFF`) 바탕에 잉크(`#111111`) 윤곽선·검은색 포인트, 스케치 테마는 어떤 박스·카드·버튼에도 빗금(해칭) 그림자 채색을 넣지 않아요 |
-| 📡 **구독 피드 (RSS)** | 유튜브에 접속하지 않고 채널 URL·`@핸들`·채널 ID를 등록하면 공개 `videos.xml` RSS로 최신 영상(쇼츠 제외)을 받아 바로 시청·보관함 저장. CORS는 개인 Cloudflare Worker 프록시 → 직접 → 공개 릴레이 순으로 자동 시도 |
+| 📡 **구독 피드 (RSS)** | 유튜브에 접속하지 않고 채널 URL·`@핸들`·채널 ID를 등록하면 공개 `videos.xml` RSS로 최신 영상을 받아 바로 시청·보관함 저장. 여러 채널을 한 번에(줄바꿈·쉼표·CSV·OPML) 일괄 등록 지원. CORS는 개인 Cloudflare Worker 프록시 → cors.dev → rss2json → Piped → 내 YouTube API 키 순으로 자동 시도(v1.5.4) |
 | 📥 **재생목록 일괄 가져오기** | `list=…` 재생목록 링크 한 번으로 목록 내 영상(쇼츠 제외)을 전부 보관함(새 폴더+`재생목록` 태그)으로. Worker 프록시/내 API 키를 우선 사용하고, 없으면 공개 Invidious 서버로 폴백 |
 | 🔎 **다중 백엔드 검색** | ① 설정한 Cloudflare Worker 프록시(24h 캐시) → ② 내 YouTube API 키 → ③ 자동으로 공개 Invidious·Piped 검색 폴백. 결과 카드의 **`+ 구독`** 버튼 한 번으로 채널을 내 RSS 피드에 추가 |
 | 🏆 **집중 리워드** | 되찾은 시간(Saved Time) · 일일 연속 기록(Streak) · 집중 포인트 · 뱃지 13종 · 칭호. 집중 시청 1분 +1P, 영상 완주 +10P, 포모도로 완주 +15P, 타임스탬프 메모 +2P. 포인트로 WebAudio 실시간 합성 **집중 백색소음**(빗소리·화이트·브라운·카페 톤) 해금 |
