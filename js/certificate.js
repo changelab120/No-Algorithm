@@ -4,6 +4,7 @@
 import { formatTime } from './util.js';
 import { formatSavedTime, localDateKey } from './rewards.js';
 import { formatStamp } from './archive.js';
+import { tr } from './i18n.js';
 
 export const CERT_FORMATS = {
   story: { id: 'story', name: '스토리 9:16', w: 1080, h: 1920, maxNotes: 5 },
@@ -361,7 +362,7 @@ export function buildCertificate({
   ctx.fillText('NO DISTRACTION', tx, headY + L.logo * 0.5);
   ctx.fillStyle = t.sub;
   ctx.font = certFont(700, Math.round(L.logo * (fmt.id === 'story' ? 0.31 : 0.32)));
-  ctx.fillText('집중 학습 인증 카드', tx, headY + L.logo * 0.93);
+  ctx.fillText(tr('집중 학습 인증 카드'), tx, headY + L.logo * 0.93);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = t.sub;
@@ -381,7 +382,7 @@ export function buildCertificate({
   // ---- big saved-time number + streak stamp ----
   ctx.fillStyle = t.sub;
   ctx.font = certFont(800, L.eyebrow);
-  ctx.fillText(stats.bigLabel || '오늘 지켜낸 시간', pad, y);
+  ctx.fillText(tr(stats.bigLabel || '오늘 지켜낸 시간'), pad, y);
   y += L.eyebrowGap;
   const bigSize = L.big;
   const baseline = y + bigSize * 0.82;
@@ -391,17 +392,17 @@ export function buildCertificate({
   const numW = ctx.measureText(numText).width;
   ctx.fillText(numText, pad - 6, baseline);
   ctx.font = certFont(800, Math.round(bigSize * L.unitRatio));
-  ctx.fillText('분', pad + numW + 8, baseline);
+  ctx.fillText(tr('분'), pad + numW + 8, baseline);
 
   const stampR = Math.round(bigSize * L.stampRatio);
   const stampCx = W - pad - stampR;
   const stampCy = Math.max(y - stampR * 0.2, baseline - bigSize * 0.58);
-  drawCertStamp(ctx, stampCx, stampCy, stampR, `${Math.max(0, Number(stats.streak) || 0)}일`, '연속 성공', t);
+  drawCertStamp(ctx, stampCx, stampCy, stampR, tr('{0}일', [Math.max(0, Number(stats.streak) || 0)]), tr('연속 성공'), t);
 
   y = baseline + L.bigGap;
   ctx.fillStyle = t.ink;
   ctx.font = certFont(700, L.head);
-  const headLines = certWrap(ctx, stats.headline || '', contentW, 2);
+  const headLines = certWrap(ctx, tr(stats.headline || ''), contentW, 2);
   for (const line of headLines) {
     ctx.fillText(line, pad, y);
     y += L.headLine;
@@ -412,9 +413,9 @@ export function buildCertificate({
   const gap = 16;
   const boxW = Math.floor((contentW - gap * 2) / 3);
   const boxes = [
-    { label: '연속 기록', value: `${Math.max(0, Number(stats.streak) || 0)}일` },
-    { label: '누적 지켜냄', value: formatSavedTime(stats.savedSec || 0) },
-    { label: '집중 포인트', value: `${Math.round(Number(stats.points) || 0)}P` },
+    { label: tr('연속 기록'), value: tr('{0}일', [Math.max(0, Number(stats.streak) || 0)]) },
+    { label: tr('누적 지켜냄'), value: tr(formatSavedTime(stats.savedSec || 0)) },
+    { label: tr('집중 포인트'), value: `${Math.round(Number(stats.points) || 0)}P` },
   ];
   boxes.forEach((b, i) => {
     const bx = pad + i * (boxW + gap);
@@ -435,7 +436,7 @@ export function buildCertificate({
   y += L.boxH + L.boxGap;
 
   // ---- video title & meta ----
-  const chipName = '오늘의 학습';
+  const chipName = tr('오늘의 학습');
   ctx.font = certFont(800, L.chipText);
   const chipW = ctx.measureText(chipName).width + 32;
   certRoundRect(ctx, pad, y, chipW, L.chipH, 12);
@@ -450,7 +451,7 @@ export function buildCertificate({
 
   ctx.fillStyle = t.ink;
   ctx.font = certFont(800, L.title);
-  const titleLines = certWrap(ctx, video?.title || '오늘의 집중 세션', contentW, 2);
+  const titleLines = certWrap(ctx, video?.title || tr('오늘의 집중 세션'), contentW, 2);
   for (const line of titleLines) {
     ctx.fillText(line, pad, y + L.title * 0.84);
     y += L.titleLine;
@@ -458,7 +459,7 @@ export function buildCertificate({
   y += Math.round(L.title * 0.22);
   const metaParts = [];
   if (video?.author) metaParts.push(video.author);
-  if (video?.duration > 0) metaParts.push(`길이 ${formatTime(video.duration)}`);
+  if (video?.duration > 0) metaParts.push(tr('길이 {0}', [formatTime(video.duration)]));
   metaParts.push(dateLabel);
   ctx.fillStyle = t.sub;
   ctx.font = certFont(600, L.meta);
@@ -493,11 +494,11 @@ export function buildCertificate({
       const innerX = pad + L.boxPad;
       ctx.fillStyle = t.ink;
       ctx.font = certFont(800, L.notesHeaderText);
-      ctx.fillText('타임스탬프 메모', innerX, boxY + L.notesHeaderH * 0.62);
+      ctx.fillText(tr('타임스탬프 메모'), innerX, boxY + L.notesHeaderH * 0.62);
       ctx.fillStyle = t.sub;
       ctx.font = certFont(700, Math.round(L.notesHeaderText * 0.82));
       ctx.textAlign = 'right';
-      ctx.fillText(`${noteList.length}개`, W - pad - L.boxPad, boxY + L.notesHeaderH * 0.62);
+      ctx.fillText(tr('{0}개', [noteList.length]), W - pad - L.boxPad, boxY + L.notesHeaderH * 0.62);
       ctx.textAlign = 'left';
 
       let rowY = boxY + L.notesHeaderH;
@@ -515,13 +516,13 @@ export function buildCertificate({
       if (extra > 0) {
         ctx.fillStyle = t.sub;
         ctx.font = certFont(600, Math.round(L.noteText * 0.82));
-        ctx.fillText(`외 ${extra}개 메모 — 기록 탭에서 모두 볼 수 있어요`, innerX, rowY + extraH * 0.68);
+        ctx.fillText(tr('외 {0}개 메모 — 기록 탭에서 모두 볼 수 있어요', [extra]), innerX, rowY + extraH * 0.68);
       }
     }
   } else {
     ctx.fillStyle = t.sub;
     ctx.font = certFont(600, L.noteText);
-    ctx.fillText('메모 없이도 오늘의 집중을 지켜냈어요.', pad, boxY + L.noteText);
+    ctx.fillText(tr('메모 없이도 오늘의 집중을 지켜냈어요.'), pad, boxY + L.noteText);
   }
 
   // ---- footer ----
@@ -540,12 +541,12 @@ export function buildCertificate({
   ctx.fillText('No Distraction', pad + fLogo + 16, fTop + fLogo * 0.52);
   ctx.fillStyle = t.sub;
   ctx.font = certFont(600, L.footSub);
-  ctx.fillText('보고 싶은 영상만, 집중해서 보기.', pad + fLogo + 16, fTop + fLogo * 0.96);
+  ctx.fillText(tr('보고 싶은 영상만, 집중해서 보기.'), pad + fLogo + 16, fTop + fLogo * 0.96);
 
   ctx.textAlign = 'right';
   ctx.fillStyle = t.sub;
   ctx.font = certFont(700, Math.round(L.footSub * 1.02));
-  const rightLabel = stats.title ? `칭호 · ${stats.title}` : '집중 학습 인증';
+  const rightLabel = stats.title ? tr('칭호 · {0}', [tr(stats.title)]) : tr('집중 학습 인증');
   ctx.fillText(rightLabel, W - pad, fTop + fLogo * 0.58);
   ctx.textAlign = 'left';
 
@@ -554,11 +555,14 @@ export function buildCertificate({
 
 /** The copy shared by the certificate and the celebration overlay. */
 export function certificateHeadline({ todayMin, streak, fallbackMin = 0 }) {
-  const streakText = `${Math.max(1, Number(streak) || 1)}일 연속 성공`;
+  const streakText = tr('{0}일 연속 성공', [Math.max(1, Number(streak) || 1)]);
   if (todayMin > 0) {
-    return `오늘 알고리즘에 뺏길 뻔한 ${todayMin}분을 지켜냈어요 · ${streakText}`;
+    return tr('오늘 알고리즘에 뺏길 뻔한 {0}분을 지켜냈어요 · {1}', [todayMin, streakText]);
   }
-  return `알고리즘에 뺏길 뻔한 ${Math.max(1, Number(fallbackMin) || 1)}분을 지켜냈어요 · ${streakText}`;
+  return tr('알고리즘에 뺏길 뻔한 {0}분을 지켜냈어요 · {1}', [
+    Math.max(1, Number(fallbackMin) || 1),
+    streakText,
+  ]);
 }
 
 /** Local date key helper kept here so callers can build stats without extra imports. */

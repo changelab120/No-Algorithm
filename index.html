@@ -3,8 +3,69 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>No Distraction — 보고 싶은 영상만, 집중해서 보기</title>
-  <meta name="description" content="유튜브 알고리즘과 쇼츠, 댓글, 알림 없이 보고 싶은 영상만 집중해서 시청하는 모바일 퍼스트 PWA.">
+  <title>No Distraction — Distraction-Free YouTube Focus Player &amp; Study Timer</title>
+  <meta name="description" content="No Distraction is a free, distraction-free YouTube focus player: watch only the video you choose, with no recommendations, Shorts, comments or notifications. Includes a Pomodoro & stopwatch focus timer, timestamp study notes, a study log and white noise — works offline in 9 languages.">
+  <meta name="keywords" content="No Distraction, distraction-free YouTube, YouTube focus player, study timer, Pomodoro, stopwatch, watch YouTube without recommendations, no Shorts, focus app, study notes, PWA">
+  <link rel="canonical" href="https://changelab120.github.io/No-discription/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="No Distraction">
+  <meta property="og:title" content="No Distraction — Distraction-Free YouTube Focus Player & Study Timer">
+  <meta property="og:description" content="Watch only the videos you choose — no recommendations, no Shorts, no comments. Pomodoro timer, timestamp study notes and white noise in one free offline PWA.">
+  <meta property="og:url" content="https://changelab120.github.io/No-discription/">
+  <meta property="og:image" content="https://changelab120.github.io/No-discription/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="No Distraction — Distraction-Free YouTube Focus Player & Study Timer">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta property="og:locale:alternate" content="zh_CN">
+  <meta property="og:locale:alternate" content="hi_IN">
+  <meta property="og:locale:alternate" content="es_ES">
+  <meta property="og:locale:alternate" content="fr_FR">
+  <meta property="og:locale:alternate" content="pt_BR">
+  <meta property="og:locale:alternate" content="ja_JP">
+  <meta property="og:locale:alternate" content="id_ID">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="No Distraction — Distraction-Free YouTube Focus Player & Study Timer">
+  <meta name="twitter:description" content="Watch only the videos you choose — no recommendations, no Shorts, no comments. Pomodoro timer, timestamp study notes and white noise in one free offline PWA.">
+  <meta name="twitter:image" content="https://changelab120.github.io/No-discription/og-image.png">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "No Distraction",
+    "alternateName": "No Distraction — Distraction-Free YouTube Focus Player",
+    "url": "https://changelab120.github.io/No-discription/",
+    "description": "A free, distraction-free YouTube focus player and study timer. Watch only the video you choose, without recommendations, Shorts, comments or notifications. Includes Pomodoro and stopwatch timers, timestamp study notes, a study log, a certificate image export and white noise.",
+    "applicationCategory": "ProductivityApplication",
+    "operatingSystem": "Web, Android (PWA), iOS (PWA)",
+    "browserRequirements": "Requires JavaScript and a modern browser (Chrome, Safari, Edge, Firefox).",
+    "inLanguage": ["ko", "en", "zh-CN", "hi", "es", "fr", "pt", "ja", "id"],
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "image": "https://changelab120.github.io/No-discription/og-image.png",
+    "screenshot": "https://changelab120.github.io/No-discription/og-image.png",
+    "featureList": [
+      "Distraction-free YouTube focus player (no recommendations, Shorts, comments or notifications)",
+      "Focus lock overlay with open ad-skip area",
+      "Pomodoro and stopwatch focus timer",
+      "Timestamp study notes and markdown export",
+      "Study log with heatmap and session history",
+      "Focus rewards, badges and white noise",
+      "Subscription RSS feed and playlist import",
+      "Offline-ready PWA in 9 languages"
+    ],
+    "author": {
+      "@type": "Person",
+      "name": "choiyunjeong",
+      "url": "https://github.com/changelab120"
+    }
+  }
+  </script>
   <meta name="theme-color" content="#ffffff">
   <meta name="color-scheme" content="dark light">
   <meta name="mobile-web-app-capable" content="yes">
@@ -211,6 +272,9 @@
     <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="12" r="1.2" fill="currentColor" stroke="none"/><circle cx="4" cy="18" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 9h6M7 13h10M7 16h5"/></symbol>
     <symbol id="i-wave" viewBox="0 0 24 24"><path d="M2 12h2l2-5 3 10 3-8 2 5 2-3h6"/></symbol>
+    <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9.5 18h5"/></symbol>
   </svg>
 
   <div class="bg-glow" aria-hidden="true"></div>
@@ -235,6 +299,11 @@
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="테마 전환 (다크 → 라이트 → 스케치)">
           <svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>
         </button>
+        <label class="lang-picker" title="언어 변경">
+          <span class="lang-globe" aria-hidden="true">🌐</span>
+          <select id="lang-select" class="lang-select" data-lang-select="short" aria-label="언어"></select>
+          <svg class="ic lang-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+        </label>
       </div>
     </header>
 
@@ -335,6 +404,9 @@
               <div id="player-lock-chip" class="player-lock-chip" hidden>
                 <svg class="ic" aria-hidden="true"><use href="#i-shield"></use></svg><span id="player-lock-chip-text">집중 잠금</span>
               </div>
+              <button type="button" id="player-ad-unlock" class="player-ad-unlock" aria-pressed="false" hidden>
+                <svg class="ic" aria-hidden="true"><use href="#i-unlock"></use></svg><span id="player-ad-unlock-text">광고 스킵용 잠금 해제</span>
+              </button>
               <button type="button" id="fs-exit" class="fs-exit" aria-label="전체 화면 종료">
                 <svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg>전체 화면 종료
               </button>
@@ -412,6 +484,7 @@
                 <span class="switch" aria-hidden="true"></span>
                 <span>집중 잠금 — 플레이어를 눌러도 유튜브 앱으로 나가지 않아요</span>
               </label>
+              <p class="form-hint lock-note">유튜브 자체 광고(2연속 포함)는 YouTube 공식 정책상 앱에서 강제로 차단할 수 없으며, 브라우저에 YouTube Premium 계정으로 로그인하면 광고 없이 시청할 수 있습니다. 잠금 중에도 플레이어 오른쪽 아래의 광고 스킵 영역은 열려 있어요.</p>
             </div>
           </section>
 
@@ -503,7 +576,7 @@
       <section id="view-feed" class="view" data-view="feed" aria-label="피드" hidden>
         <div class="view-head">
           <div>
-            <h1 class="view-title">구독 피드</h1>
+            <h2 class="view-title">구독 피드</h2>
             <p class="view-sub">유튜브에 접속하지 않고, 등록한 채널의 최신 영상만 받아 봐요.</p>
           </div>
           <div class="view-actions">
@@ -534,7 +607,7 @@
       <section id="view-library" class="view" data-view="library" aria-label="보관함" hidden>
         <div class="view-head">
           <div>
-            <h1 class="view-title">보관함</h1>
+            <h2 class="view-title">보관함</h2>
             <p id="library-summary" class="view-sub">저장한 영상과 메모를 한곳에서</p>
           </div>
           <div class="view-actions">
@@ -583,8 +656,13 @@
       <section id="view-archive" class="view" data-view="archive" aria-label="기록" hidden>
         <div class="view-head">
           <div>
-            <h1 class="view-title">공부 기록</h1>
+            <h2 class="view-title">공부 기록</h2>
             <p class="view-sub">시청 완주·집중 세션·타임스탬프 메모가 쌓이는 내 학습 아카이브</p>
+          </div>
+          <div class="view-actions">
+            <button id="archive-hall-btn" class="pill-btn" type="button" data-open-hall>
+              <svg class="ic" aria-hidden="true"><use href="#i-trophy"></use></svg>명예의 전당
+            </button>
           </div>
         </div>
 
@@ -654,7 +732,7 @@
       <section id="view-search" class="view" data-view="search" aria-label="검색" hidden>
         <div class="view-head">
           <div>
-            <h1 class="view-title">검색</h1>
+            <h2 class="view-title">검색</h2>
             <p class="view-sub">알고리즘 추천 없이, 내가 찾는 영상만.</p>
           </div>
         </div>
@@ -744,7 +822,7 @@
       <section id="view-settings" class="view" data-view="settings" aria-label="설정" hidden>
         <div class="view-head">
           <div>
-            <h1 class="view-title">설정</h1>
+            <h2 class="view-title">설정</h2>
             <p class="view-sub">이 기기에만 저장되는 나만의 집중 환경</p>
           </div>
         </div>
@@ -752,6 +830,13 @@
         <div class="settings-group">
           <h2 class="settings-group-title">화면</h2>
           <div class="card settings-card">
+            <div class="set-row set-col">
+              <div class="set-row-label">
+                <strong>언어</strong>
+                <small>화면에 표시할 언어를 고르세요. 한국어·English·简体中文·हिन्दी·Español·Français·Português·日本語·Bahasa Indonesia 9개 언어를 지원해요.</small>
+              </div>
+              <select id="setting-lang" class="select select-lang" data-lang-select="full" aria-label="언어"></select>
+            </div>
             <div class="set-row">
               <div class="set-row-label">
                 <strong>테마</strong>
@@ -787,6 +872,7 @@
               <div class="set-row-label">
                 <strong>집중 잠금</strong>
                 <small>플레이어 터치를 막아 유튜브 앱으로 나가는 링크를 누르지 못하게 해요.</small>
+                <small class="set-note">유튜브 자체 광고(2연속 포함)는 YouTube 공식 정책상 앱에서 강제로 차단할 수 없으며, 브라우저에 YouTube Premium 계정으로 로그인하면 광고 없이 시청할 수 있습니다. 잠금 중에도 플레이어 오른쪽 아래의 광고 스킵 영역은 열려 있어요.</small>
               </div>
               <label class="switch-label switch-only">
                 <input type="checkbox" id="setting-lock" class="switch-input" checked aria-label="집중 잠금">
@@ -949,6 +1035,15 @@
                 <strong>개인정보</strong>
                 <small>보관함과 메모는 이 브라우저에만 저장되고 서버로 보내지 않아요. 검색 시에만 입력한 API 키로 Google YouTube API에 직접 요청해요.</small>
               </div>
+            </div>
+            <div class="set-row">
+              <div class="set-row-label">
+                <strong>피드백 · 버그 제보</strong>
+                <small>쓰다가 불편했던 점이나 추가했으면 하는 기능을 GitHub 이슈로 알려 주세요. 새 탭에서 열려요.</small>
+              </div>
+              <a class="pill-btn pill-link" id="feedback-btn" href="https://github.com/changelab120/No-discription/issues/new" target="_blank" rel="noopener noreferrer">
+                <svg class="ic" aria-hidden="true"><use href="#i-share"></use></svg>피드백 보내기
+              </a>
             </div>
             <div class="set-row">
               <div class="set-row-label">
@@ -1144,6 +1239,10 @@
         <div class="rw-box"><span class="rw-box-label">완주</span><strong id="dlg-rw-completions">0회</strong><small id="dlg-rw-pomo">포모도로 0회</small></div>
       </div>
 
+      <button type="button" class="btn btn-soft btn-sm btn-block hall-open-btn" data-open-hall>
+        <svg class="ic ic-sm" aria-hidden="true"><use href="#i-trophy"></use></svg>명예의 전당 열기
+      </button>
+
       <div class="rw-section">
         <h3 class="rw-h">최근 7일 완주·집중</h3>
         <div id="dlg-rw-weekbars" class="rw-weekbars" aria-hidden="true"></div>
@@ -1217,6 +1316,41 @@
         <button type="button" class="btn btn-primary btn-grow" id="cert-download-btn"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-download"></use></svg>PNG로 저장</button>
       </div>
       <p class="form-hint">인스타 스토리·카톡 공유용으로 만든 이미지예요. 현재 테마와 오늘의 기록이 그대로 담겨요.</p>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-hall" class="sheet hall-sheet" aria-labelledby="dlg-hall-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-hall-title"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-trophy"></use></svg>명예의 전당</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <p class="hall-demo-badge">Preview / Demo data — live sync coming soon</p>
+      <p class="form-hint hall-demo-note">GitHub Pages는 서버·데이터베이스가 없는 정적 호스팅이라 지금 보이는 순위는 데모 데이터예요. 실제 이용자들의 기록이 아니며, 내 카드와 기록은 이 기기의 브라우저에만 저장돼요.</p>
+      <section class="hall-me" aria-labelledby="hall-me-title">
+        <div class="card-head">
+          <h3 id="hall-me-title">내 카드 미리보기</h3>
+          <span id="hall-me-world-badge" class="chip chip-title"></span>
+        </div>
+        <div class="hall-me-stats">
+          <div class="hall-me-stat"><strong id="hall-me-minutes">0분</strong><span>집중 시간</span></div>
+          <div class="hall-me-stat"><strong id="hall-me-streak">0일</strong><span>연속 기록</span></div>
+          <div class="hall-me-stat"><strong id="hall-me-points">0P</strong><span>집중 포인트</span></div>
+        </div>
+        <div class="hall-me-form">
+          <label for="hall-nickname" class="sr-only">닉네임</label>
+          <input id="hall-nickname" class="text-input hall-nick-input" type="text" maxlength="18" placeholder="닉네임을 입력하세요" autocomplete="off" autocapitalize="off" spellcheck="false">
+          <label for="hall-world" class="sr-only">내 월드</label>
+          <select id="hall-world" class="select hall-world-select" aria-label="내 월드"></select>
+          <button type="button" class="btn btn-primary btn-sm" id="hall-save">저장</button>
+        </div>
+        <p id="hall-me-hint" class="form-hint">닉네임과 월드를 정하면 명예의 전당에 내 카드가 표시돼요.</p>
+      </section>
+      <div id="hall-filters" class="chip-row hall-filters" role="tablist" aria-label="월드 선택"></div>
+      <p id="hall-board-meta" class="form-hint hall-board-meta"></p>
+      <ol id="hall-list" class="hall-list"></ol>
+      <p class="form-hint hall-foot">실시간 글로벌 랭킹 연동을 준비 중이에요. 랭킹 데이터는 어댑터(js/leaderboard.js)로 분리돼 있어 서버(Supabase·Firebase·Cloudflare D1)를 연결하면 바로 전 세계 기록으로 바뀌어요.</p>
     </div>
   </dialog>
 

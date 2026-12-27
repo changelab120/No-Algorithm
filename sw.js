@@ -4,7 +4,7 @@
  * - Android Web Share Target query parameter handling (?title=&text=&url=)
  * - Cross-origin requests (YouTube player / thumbnails / Google API / fonts) pass through
  */
-const VERSION = 'v1.4.0';
+const VERSION = 'v1.5.0';
 const CACHE_NAME = `no-distraction-${VERSION}`;
 
 const absolute = (path) => new URL(path, self.location).href;
@@ -30,6 +30,17 @@ const APP_SHELL = [
   './js/certificate.js',
   './js/confetti.js',
   './js/util.js',
+  './js/i18n.js',
+  './js/leaderboard.js',
+  './js/hall.js',
+  './js/locales/en.js',
+  './js/locales/zh.js',
+  './js/locales/hi.js',
+  './js/locales/es.js',
+  './js/locales/fr.js',
+  './js/locales/pt.js',
+  './js/locales/ja.js',
+  './js/locales/id.js',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',

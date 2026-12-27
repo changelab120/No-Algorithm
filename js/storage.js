@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.4.0';
+export const APP_VERSION = '1.5.0';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {

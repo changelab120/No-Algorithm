@@ -3,6 +3,7 @@
 
 import { formatTime } from './util.js';
 import { formatSavedTime, localDateKey, titleName } from './rewards.js';
+import { tr } from './i18n.js';
 
 /** 192 -> "03:12", 3723 -> "1:02:03" (zero-padded MM:SS for timestamps) */
 export function formatStamp(seconds) {
@@ -33,20 +34,20 @@ export function buildVideoMarkdown(
   const lines = [];
   lines.push(`${h(headingLevel)} ${video.title || video.id}`);
   lines.push('');
-  if (video.author) lines.push(`- 채널: ${video.author}`);
-  lines.push(`- 영상 링크: https://www.youtube.com/watch?v=${video.id}`);
-  if (video.duration > 0) lines.push(`- 영상 길이: ${formatTime(video.duration)}`);
+  if (video.author) lines.push(tr('- 채널: {0}', [video.author]));
+  lines.push(tr('- 영상 링크: {0}', [`https://www.youtube.com/watch?v=${video.id}`]));
+  if (video.duration > 0) lines.push(tr('- 영상 길이: {0}', [formatTime(video.duration)]));
   const watchedAt = video.lastWatchedAt || video.updatedAt || Date.now();
-  lines.push(`- 시청일: ${archiveDateKey(new Date(watchedAt))}`);
-  lines.push(`- 내보낸 날짜: ${archiveDateKey(date)}`);
+  lines.push(tr('- 시청일: {0}', [archiveDateKey(new Date(watchedAt))]));
+  lines.push(tr('- 내보낸 날짜: {0}', [archiveDateKey(date)]));
   if (Array.isArray(video.tags) && video.tags.length) {
-    lines.push(`- 태그: ${video.tags.map((t) => `#${t}`).join(' ')}`);
+    lines.push(tr('- 태그: {0}', [video.tags.map((t) => `#${t}`).join(' ')]));
   }
   lines.push('');
-  lines.push(`${h(headingLevel + 1)} 타임스탬프 메모 (${notes.length})`);
+  lines.push(tr('{0} 타임스탬프 메모 ({1})', [h(headingLevel + 1), notes.length]));
   lines.push('');
   if (!notes.length) {
-    lines.push('_아직 타임스탬프 메모가 없어요._');
+    lines.push(tr('_아직 타임스탬프 메모가 없어요._'));
   }
   for (const note of notes) {
     const text = String(note.text || '').replace(/\r/g, '').replace(/\n/g, '\n  ');
@@ -63,30 +64,38 @@ export function buildVideoMarkdown(
     lines.push('---');
     lines.push('');
     lines.push(
-      `> No Distraction · 되찾은 시간 ${formatSavedTime(r.savedSec || 0)} · 집중 포인트 ${
-        r.lifetimePoints || 0
-      }P · 연속 ${streak}일${best > streak ? ` (최고 ${best}일)` : ''}${tName ? ` · 칭호 ${tName}` : ''}`
+      '> ' +
+        tr('No Distraction · 되찾은 시간 {0} · 집중 포인트 {1}P · 연속 {2}일{3}{4}', [
+          tr(formatSavedTime(r.savedSec || 0)),
+          r.lifetimePoints || 0,
+          streak,
+          best > streak ? tr(' (최고 {0}일)', [best]) : '',
+          tName ? tr(' · 칭호 {0}', [tr(tName)]) : '',
+        ])
     );
   }
   return lines.join('\n');
 }
 
 /** One combined markdown notebook for several videos (whole archive or a selection). */
-export function buildArchiveMarkdown(videos, { rewards = {}, date = new Date(), title = '내 공부 아카이브' } = {}) {
+export function buildArchiveMarkdown(videos, { rewards = {}, date = new Date(), title = tr('내 공부 아카이브') } = {}) {
   const r = safeRewards(rewards);
   const list = (Array.isArray(videos) ? videos : []).filter(Boolean);
   const totalNotes = list.reduce((sum, v) => sum + (v.notes?.length || 0), 0);
   const lines = [];
   lines.push(`# ${title}`);
   lines.push('');
-  lines.push(`- 내보낸 날짜: ${archiveDateKey(date)}`);
-  lines.push(`- 수록 영상: ${list.length}편 · 타임스탬프 메모 ${totalNotes}개`);
+  lines.push(tr('- 내보낸 날짜: {0}', [archiveDateKey(date)]));
+  lines.push(tr('- 수록 영상: {0}편 · 타임스탬프 메모 {1}개', [list.length, totalNotes]));
   lines.push(
-    `- 누적 지켜낸 시간: ${formatSavedTime(r.savedSec || 0)} · 집중 포인트 ${r.lifetimePoints || 0}P · 연속 기록 ${
-      r.streak || 0
-    }일 (최고 ${r.bestStreak || 0}일)`
+    tr('- 누적 지켜낸 시간: {0} · 집중 포인트 {1}P · 연속 기록 {2}일 (최고 {3}일)', [
+      tr(formatSavedTime(r.savedSec || 0)),
+      r.lifetimePoints || 0,
+      r.streak || 0,
+      r.bestStreak || 0,
+    ])
   );
-  lines.push(`- 영상 완주 ${r.completions || 0}편 · 포모도로 ${r.pomodoros || 0}회`);
+  lines.push(tr('- 영상 완주 {0}편 · 포모도로 {1}회', [r.completions || 0, r.pomodoros || 0]));
   lines.push('');
   lines.push('---');
   for (const video of list) {
@@ -96,7 +105,7 @@ export function buildArchiveMarkdown(videos, { rewards = {}, date = new Date(), 
   }
   lines.push('---');
   lines.push('');
-  lines.push('> No Distraction — 보고 싶은 영상만, 집중해서 보기.');
+  lines.push('> ' + tr('No Distraction — 보고 싶은 영상만, 집중해서 보기.'));
   return lines.join('\n');
 }
 

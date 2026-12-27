@@ -1,9 +1,27 @@
 # 📵 No Distraction
 
-> **보고 싶은 영상만, 집중해서 보기.**
+> **보고 싶은 영상만, 집중해서 보기.** · **Only the videos you want, watched with full focus.**
 > 유튜브 알고리즘(홈 추천, 관련 영상, 쇼츠, 댓글, 알림) 없이, 내가 고른 영상 하나에만 집중할 수 있는 모바일 퍼스트 PWA입니다.
+> A mobile-first, distraction-free YouTube focus player & study timer — no recommendations, no Shorts, no comments, no notifications. Free, offline-ready PWA in 9 languages.
 
-빌드 도구(`node`/`npm`)가 필요 없는 **순수 HTML5 + CSS3 + Vanilla JS(ES Modules)** 정적 웹앱이라, 파일을 그대로 정적 호스팅에 올리면 바로 동작합니다.
+| | |
+| --- | --- |
+| 🌐 **라이브 데모 / Live demo** | https://changelab120.github.io/No-discription/ |
+| 📦 **저장소 / Repository** | https://github.com/changelab120/No-discription |
+| 🐞 **피드백 · 버그 제보 / Feedback** | https://github.com/changelab120/No-discription/issues/new |
+| 🗂️ **소스 / Source** | 이 폴더 (`index.html` · `css/` · `js/` · `sw.js` · `manifest.webmanifest`) |
+
+빌드 도구(`node`/`npm`)가 필요 없는 **순수 HTML5 + CSS3 + Vanilla JS(ES Modules)** 정적 웹앱이라, 파일을 그대로 정적 호스팅(GitHub Pages 서브패스 `/No-discription/` 포함)에 올리면 바로 동작합니다. 모든 경로는 `./` 상대 경로입니다.
+
+---
+
+## v1.5.0 — 9개 언어 · 명예의 전당 · 광고 스킵 UX · SEO
+
+- 🌍 **9개 언어 전환 (i18n)** — `ko` 한국어 · `en` English · `zh` 简体中文 · `hi` हिन्दी · `es` Español · `fr` Français · `pt` Português · `ja` 日本語 · `id` Bahasa Indonesia. 헤더의 `🌐 KO ▾` 드롭다운과 **설정 → 화면 → 언어**에서 즉시 전환되며, `<html lang>`·제목·하단 탭·버튼·입력 placeholder·모달·토스트·타이머·리워드·뱃지·칭호·인증카드(Canvas)·마크다운 내보내기·알림·`offline.html`까지 실시간 반영됩니다. 첫 방문 시 `navigator.language`(`ko*`→ko, `zh*`→zh, `hi*`→hi, `es*`→es, `fr*`→fr, `pt*`→pt, `ja*`→ja, `id*`→id, 그 외→**en**)로 자동 선택되고 선택값은 `localStorage`(`no-distraction:lang`)에 저장됩니다. 언어를 바꿔도 시청 기록·구독·노트·스트릭·포인트·테마는 초기화되지 않습니다. 번역 사전은 `js/locales/*.js`(8개 언어 × 796키), 엔진은 `js/i18n.js`.
+- 🏆 **명예의 전당 (Hall of Fame)** — 리워드 화면의 **명예의 전당 열기** 버튼과 **기록 탭** 헤더에서 엽니다. 필터: `🌍 Global` + 9개 언어와 1:1인 9개 월드(`🇰🇷 한국 월드` · `🇬🇧 English` · `🇨🇳 中文` · `🇮🇳 India` · `🇪🇸 Español` · `🇫🇷 Français` · `🇧🇷 Brasil` · `🇯🇵 日本` · `🇮🇩 Indonesia`). GitHub Pages는 서버/DB가 없는 정적 호스팅이므로 **`Preview / Demo data — live sync coming soon`** 배지를 항상 표시하고 데모 데이터임을 분명히 밝힙니다. 내 카드(You)는 이 브라우저 `localStorage`의 실제 기록(집중 시간·연속 기록·포인트)과 닉네임·월드 설정으로 만들어져 해당 월드와 Global에 함께 표시됩니다. 데이터는 어댑터 **`js/leaderboard.js`**(`fetchBoard` / `setLeaderboardAdapter`)로 분리되어 있어 Supabase·Firebase·Cloudflare D1만 연결하면 실시간 글로벌 랭킹으로 전환됩니다.
+- 🔓 **집중 잠금 · 광고 스킵 UX 수정** — ① 잠금 ON/OFF 시 플레이어를 **재로드하지 않습니다**(이전에는 iframe을 다시 만들어 광고가 처음부터 다시 재생됐습니다). 이제 오버레이 CSS만 토글합니다. ② 잠금 중에도 **플레이어 오른쪽 아래 35%×30% 영역에 Skip Ad 컷아웃**이 열려 있어 유튜브의 `광고 건너뛰기` 버튼을 직접 누를 수 있고, 플레이어 우측 상단의 **`광고 스킵용 잠금 해제`** 1탭 토글로 일시 해제/재잠금도 가능합니다. ③ YouTube 자체 광고(2연속 포함)는 공식 정책상 앱에서 강제 차단할 수 없고, 브라우저에 YouTube Premium 계정으로 로그인하면 광고 없이 시청할 수 있다는 안내를 시청 화면·설정에 9개 언어로 표기합니다(광고 우회/차단 기능은 없습니다).
+- 🐞 **피드백 버튼** — 설정 → 앱 → **피드백 · 버그 제보 → 피드백 보내기** (`https://github.com/changelab120/No-discription/issues/new`, 새 탭).
+- 🔎 **무료 SEO 세트** — 최적화 `<title>`/`description`, `canonical`, Open Graph·Twitter Card(`og-image.png` 1200×630), Schema.org `WebApplication` JSON-LD(`price: "0"`, `inLanguage` 9개, `applicationCategory: "ProductivityApplication"`), `robots.txt`, `sitemap.xml`, `<h1>` 1개.
 
 ---
 
@@ -32,6 +50,10 @@
 | 📝 **마크다운 노트 복사·저장** | 영상 제목·채널·URL·시청일·길이·태그와 `MM:SS` 타임스탬프 원클릭 링크 메모를 정리한 마크다운을 한 번에 클립보드 복사 + `.md` 저장 |
 | 🗂️ **공부 기록 아카이브 (기록 탭)** | 총 지켜낸 시간·총 메모·완주·연속 기록 요약, 13주 일별 **공부 히트맵**(회색 명도 스케일), 집중 세션 이력(영상 완주·포모도로), 영상별 학습 노트(타임스탬프 클릭 점프·태그/검색·다시보기·인증 이미지·MD), 전체/선택 일괄 마크다운 내보내기 & 전체 복사 |
 | 🔊 **끊김 없는 백색소음** | 2.5초 버퍼 반복으로 3초마다 뚝뚝 끊기던 문제를 **AudioWorklet 실시간 연속 노이즈 생성**(폴백: 24초 비주기 버퍼 + 2.5초 등파워 크로스페이드 루프)으로 수정. 빗소리·화이트·브라운·카페 모두 이음매 없이 자연스럽게 지속 |
+| 🌍 **9개 언어 (v1.5)** | 한국어·English·简体中文·हिन्दी·Español·Français·Português·日本語·Bahasa Indonesia — 헤더 드롭다운·설정에서 즉시 전환, 브라우저 언어 자동 감지, `localStorage` 유지. 시청 기록·노트·리워드·테마는 언어 전환으로 초기화되지 않음 |
+| 🏆 **명예의 전당 (v1.5)** | Global + 9개 월드 필터, 데모 데이터 배지(`Preview / Demo data — live sync coming soon`), 내 기록 기반 ‘내 카드(You)’, `js/leaderboard.js` 어댑터 구조(추후 Supabase/Firebase/Cloudflare D1 연결) |
+| 🔓 **광고 스킵 컷아웃 (v1.5)** | 잠금 ON/OFF 시 iframe 재로드 없음 · 잠금 중에도 우측 하단 Skip Ad 영역 열림 + 일시 해제 토글 · YouTube Premium 안내(9개 언어) |
+| 🐞 **피드백 · 버그 제보 (v1.5)** | 설정 → 앱에서 GitHub Issues 새 탭으로 이동 |
 
 ---
 
