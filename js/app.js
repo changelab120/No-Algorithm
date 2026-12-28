@@ -60,6 +60,7 @@ import {
   formatSavedTime,
   localDateKey,
   pointRulesHTML,
+  pomodoroPoints,
 } from './rewards.js';
 import {
   parseChannelReference,
@@ -1781,15 +1782,20 @@ function notify(title, body) {
   }
 }
 
-function handleTimerComplete({ type, sessionMin }) {
+function handleTimerComplete({ type, sessionMin, sessionSec }) {
   if (type === 'focus') {
     playChime('focus');
     vibrate([180, 90, 180]);
-    const minutes = Math.max(1, Math.round(Number(sessionMin) || Number(data.settings.focusMin) || 25));
-    const sec = minutes * 60;
+    // v1.5.6 — use the real focused seconds of this session (not rounded minutes)
+    // and award 1P per full 10 minutes. Under 10 min (e.g. a 30s or 1-min timer)
+    // the session still completes and saves its time, but earns 0P.
+    const fallbackSec = Math.max(1, Math.round(Number(sessionMin) || Number(data.settings.focusMin) || 25)) * 60;
+    const sec = Number.isFinite(Number(sessionSec)) ? Math.max(0, Math.round(Number(sessionSec))) : fallbackSec;
+    const minutes = Math.max(1, Math.round(sec / 60));
+    const points = pomodoroPoints(sec);
     const prevPoints = data.rewards.lifetimePoints || 0;
     addSavedTime(data.rewards, sec, 'pomodoro');
-    addPoints(data.rewards, POINT_RULES.pomodoroComplete);
+    if (points > 0) addPoints(data.rewards, points);
     const rewardResult = rewardChanged({ prevPoints, toastNew: false, persist: 'now' });
     pushSession({
       kind: 'focus',
@@ -1797,16 +1803,18 @@ function handleTimerComplete({ type, sessionMin }) {
       minutes,
       videoId: currentVideoId || null,
       title: `${minutes}분 집중 완주`,
-      points: POINT_RULES.pomodoroComplete,
+      points,
     });
     const body = `${data.settings.breakMin}분 휴식 시간이에요. 잠시 눈을 쉬어 보세요.`;
     notify('집중 완료!', body);
     toast(
-      tr('집중 완료! +{0}P · {1} 되찾았어요. {2}분 휴식 시간이에요.', [
-        POINT_RULES.pomodoroComplete,
-        tr(formatSavedTime(sec)),
-        data.settings.breakMin,
-      ]),
+      points > 0
+        ? tr('집중 완료! +{0}P · {1} 되찾았어요. {2}분 휴식 시간이에요.', [
+            points,
+            tr(formatSavedTime(sec)),
+            data.settings.breakMin,
+          ])
+        : tr('집중 완료! 10분 미만이라 포인트는 적립되지 않아요. {0}분 휴식 시간이에요.', [data.settings.breakMin]),
       { type: 'success', duration: 5200 }
     );
     toastUnlocks(rewardResult, rewardResult.unlockedNoises);
@@ -1814,7 +1822,7 @@ function handleTimerComplete({ type, sessionMin }) {
     showRewardCelebration({
       kind: 'pomodoro',
       sessionSec: sec,
-      pointsEarned: POINT_RULES.pomodoroComplete,
+      pointsEarned: points,
       result: rewardResult,
       video: null,
     });
@@ -1992,24 +2000,29 @@ function showRewardCelebration({ kind = 'video', sessionSec = 0, pointsEarned = 
   const todayMin = todaySec > 0 ? Math.max(1, Math.round(todaySec / 60)) : 0;
   const streak = Math.max(1, Number(data.rewards.streak) || 0);
   const sessionMin = Math.max(1, Math.round(Number(sessionSec) / 60));
+  const sessionShort = formatSavedTime(sessionSec);
   const fallbackMin = video?.duration > 0 ? Math.max(1, Math.round(video.duration / 60)) : sessionMin;
   const displayMin = todayMin > 0 ? todayMin : fallbackMin;
 
   els.rcEyebrow.textContent = kind === 'pomodoro' ? '집중 타이머 완주' : '영상 완주';
-  els.rcMedalText.textContent = `${sessionMin}분`;
+  els.rcMedalText.textContent = kind === 'pomodoro' ? sessionShort : `${sessionMin}분`;
   els.rcTodayMin.textContent = `${displayMin}분`;
   els.rcStreak.textContent = `${streak}일`;
   els.rcSession.textContent =
     kind === 'pomodoro'
-      ? tr('집중 완주 · {0}분', [sessionMin])
+      ? tr('집중 완주 · {0}', [tr(sessionShort)])
       : tr('영상 완주 · {0}', [tr(formatSavedTime(sessionSec))]);
-  els.rcStatSession.textContent = kind === 'pomodoro' ? `${sessionMin}분` : formatSavedTime(sessionSec);
+  els.rcStatSession.textContent = kind === 'pomodoro' ? sessionShort : formatSavedTime(sessionSec);
   els.rcStatToday.textContent = `${displayMin}분`;
   els.rcStatStreak.textContent = `${streak}일`;
   els.rcStatTotal.textContent = formatSavedTime(data.rewards.savedSec || 0);
 
   const chips = [];
-  chips.push(`<span class="rc-chip rc-chip-points">+${pointsEarned}P · 총 ${data.rewards.lifetimePoints || 0}P</span>`);
+  if (kind === 'pomodoro' && pointsEarned <= 0) {
+    chips.push(`<span class="rc-chip rc-chip-points">${esc(tr('10분 미만 · 포인트 미적립'))}</span>`);
+  } else {
+    chips.push(`<span class="rc-chip rc-chip-points">+${pointsEarned}P · 총 ${data.rewards.lifetimePoints || 0}P</span>`);
+  }
   for (const id of result?.unlockedNoises || []) {
     const n = noiseById(id);
     if (n) chips.push(`<span class="rc-chip">${n.emoji} ${esc(tr('새 소리 · {0}', [tr(n.name)]))}</span>`);

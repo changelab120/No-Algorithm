@@ -162,7 +162,11 @@ export class FocusTimer {
     if (this.mode === 'pomodoro' && now >= this.endAt) {
       if (this.phase === 'focus') {
         const config = this.getConfig();
-        const sessionMin = Math.max(1, Math.round(this.totalMs / 60000));
+        // v1.5.6 — pass the actual focused seconds (this.totalMs is the real
+        // running length, including extensions/trims, excluding pauses) so the
+        // reward can be 1P per full 10 minutes instead of a flat completion bonus.
+        const sessionSec = Math.max(0, Math.round(this.totalMs / 1000));
+        const sessionMin = Math.max(1, Math.round(sessionSec / 60));
         // Focus finished: automatically start the break.
         this.phase = 'break';
         this.remainingMs = this._breakMs();
@@ -175,6 +179,7 @@ export class FocusTimer {
           focusMin: config.focusMin,
           breakMin: config.breakMin,
           sessionMin,
+          sessionSec,
         });
       } else {
         // Break finished: ready for the next focus, paused on the start line.

@@ -4,7 +4,7 @@
  * - Android Web Share Target query parameter handling (?title=&text=&url=)
  * - Cross-origin requests (YouTube player / thumbnails / Google API / fonts) pass through
  */
-const VERSION = 'v1.5.5';
+const VERSION = 'v1.5.6';
 const CACHE_NAME = `no-distraction-${VERSION}`;
 
 const absolute = (path) => new URL(path, self.location).href;

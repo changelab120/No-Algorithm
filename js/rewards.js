@@ -7,9 +7,21 @@ import { esc } from './util.js';
 export const POINT_RULES = {
   perMinuteWatch: 1,
   videoComplete: 10,
-  pomodoroComplete: 15,
+  // v1.5.6 — Pomodoro pays 1P per full 10 focused minutes, not a flat bonus.
+  pomodoroPointsPerUnit: 1,
+  pomodoroUnitMin: 10,
   note: 2,
 };
+
+/**
+ * v1.5.6 — Pomodoro points from the actual focused seconds of the session.
+ * 1P per full 10 minutes (floor): 30s → 0P, 9m59s → 0P, 10m → 1P, 25m → 2P, 50m → 5P.
+ */
+export function pomodoroPoints(elapsedSec) {
+  const sec = Math.max(0, Number(elapsedSec) || 0);
+  const unitSec = POINT_RULES.pomodoroUnitMin * 60;
+  return Math.floor(sec / unitSec) * POINT_RULES.pomodoroPointsPerUnit;
+}
 
 // v1.5.5 — one transparent list of how points are earned. The Hall of Fame and
 // the Rewards sheet both render from this array, and every value comes from
@@ -18,7 +30,7 @@ export const POINT_RULE_ITEMS = [
   { id: 'watch', emoji: '▶️', key: '집중 시청 1분당 +{0}P', value: POINT_RULES.perMinuteWatch },
   { id: 'note', emoji: '📝', key: '타임스탬프 메모 1개당 +{0}P', value: POINT_RULES.note },
   { id: 'complete', emoji: '🎬', key: '영상 완주 +{0}P', value: POINT_RULES.videoComplete },
-  { id: 'pomodoro', emoji: '⏱️', key: '포모도로 완주 +{0}P', value: POINT_RULES.pomodoroComplete },
+  { id: 'pomodoro', emoji: '⏱️', key: '포모도로 10분당 +{0}P', value: POINT_RULES.pomodoroPointsPerUnit },
 ];
 
 /** Renders the point-rule chips as translated HTML (already localized via tr()). */
