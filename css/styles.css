@@ -5914,3 +5914,400 @@ html[lang="ko"][data-theme="sketch"] textarea {
   color: #111111;
   text-decoration-color: #111111;
 }
+
+/* ==========================================================================
+   v1.5.5 — Player mini controls, point rules, Hall demo toggle,
+   exit confirmation, 1-minute tutorial, compact mobile header
+   ========================================================================== */
+
+/* ---------- Player control mini row (Focus Timer · Timestamp Memo) ---------- */
+.controls-quick-row {
+  display: flex;
+  align-items: stretch;
+  gap: 8px;
+  margin-top: 10px;
+}
+.ctrl-mini {
+  flex: 1 1 0;
+  min-width: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  height: 42px;
+  padding: 0 4px;
+  border-radius: 13px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+  transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.15s ease;
+}
+.ctrl-mini:hover:not(:disabled) {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.ctrl-mini:active:not(:disabled) {
+  transform: scale(0.97);
+}
+.ctrl-mini .ic {
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+}
+.ctrl-mini-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+}
+.ctrl-mini-state {
+  flex-shrink: 0;
+  font-size: 10.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  letter-spacing: -0.01em;
+}
+.ctrl-mini-state:empty {
+  display: none;
+}
+.ctrl-mini.is-active,
+.ctrl-mini.is-paused {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.ctrl-mini.is-active .ic {
+  animation: miniTimerPulse 1.6s ease-in-out infinite;
+}
+.ctrl-mini-badge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+@keyframes miniTimerPulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.notes-card.pulse {
+  animation: cardPulse 0.9s ease;
+}
+
+[data-theme="sketch"] .ctrl-mini {
+  border: 2px solid #111111;
+  border-radius: 13px 10px 15px 9px / 10px 14px 9px 15px;
+  background: #ffffff;
+  color: #111111;
+}
+[data-theme="sketch"] .ctrl-mini:hover:not(:disabled) {
+  background: #f4f4f5;
+  color: #111111;
+}
+[data-theme="sketch"] .ctrl-mini.is-active,
+[data-theme="sketch"] .ctrl-mini.is-paused {
+  background: #e4e4e7;
+  color: #111111;
+  border-color: #111111;
+}
+[data-theme="sketch"] .ctrl-mini-badge {
+  background: #111111;
+  color: #ffffff;
+}
+
+/* ---------- Point rules box (Hall of Fame + Rewards sheet) ---------- */
+.hall-points {
+  margin: 0 0 12px;
+  padding: 10px 12px 12px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.hall-points-title {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.point-rules {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.point-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 4px 9px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 1.3;
+  text-align: left;
+}
+.point-chip-emoji {
+  font-size: 12px;
+  line-height: 1;
+}
+.point-chip-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Hall of Fame: demo toggle & pinned-rank divider ---------- */
+.hall-demo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 8px;
+  flex-wrap: wrap;
+}
+.hall-demo-row .hall-demo-badge {
+  flex: 1 1 auto;
+  margin: 2px 0;
+}
+.hall-demo-toggle {
+  flex-shrink: 0;
+  margin-left: auto;
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 11.5px;
+}
+.hall-gap {
+  list-style: none;
+  padding: 0;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1;
+  letter-spacing: 0.3em;
+  color: var(--text-3);
+}
+.hall-row.is-pinned {
+  border-style: dashed;
+  border-color: var(--accent-border);
+}
+
+/* ---------- Exit confirmation dialog ---------- */
+.exit-body {
+  text-align: center;
+}
+.exit-icon {
+  display: inline-flex;
+  width: 52px;
+  height: 52px;
+  margin: 2px auto 8px;
+}
+.exit-icon .ic {
+  width: 52px;
+  height: 52px;
+  stroke: none;
+}
+.exit-quote {
+  margin: 8px 0 4px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px dashed var(--border-strong);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-style: normal;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.exit-actions {
+  margin-top: 16px;
+}
+
+/* ---------- 1-minute Tutorial sheet ---------- */
+.tutorial-sheet .sheet-body {
+  padding-top: 2px;
+}
+.tutorial-intro {
+  margin: 0 0 12px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-3);
+  word-break: keep-all;
+}
+.tutorial-steps {
+  list-style: none;
+  margin: 0 0 14px;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tutorial-step {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 11px 10px 11px 11px;
+  border-radius: 15px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  min-width: 0;
+}
+.tutorial-num {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 1px;
+}
+.tutorial-ic {
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.tutorial-ic .ic {
+  width: 18px;
+  height: 18px;
+}
+.tutorial-copy {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.tutorial-copy strong {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+.tutorial-copy p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-2);
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.tutorial-actions {
+  margin-top: 4px;
+}
+
+[data-theme="sketch"] .hall-points {
+  border: 2px solid #111111;
+  border-radius: 16px 12px 18px 11px / 12px 17px 11px 16px;
+  background: #ffffff;
+}
+[data-theme="sketch"] .point-chip {
+  border: 1.5px solid #111111;
+  background: #ffffff;
+  color: #111111;
+}
+[data-theme="sketch"] .exit-quote {
+  border: 1.5px dashed #111111;
+  background: #ffffff;
+  color: #111111;
+}
+[data-theme="sketch"] .tutorial-step {
+  border: 2px solid #111111;
+  border-radius: 15px 11px 17px 10px / 11px 16px 10px 15px;
+  background: #ffffff;
+}
+[data-theme="sketch"] .tutorial-ic {
+  border: 1.5px solid #111111;
+  background: #ffffff;
+}
+[data-theme="sketch"] .tutorial-num {
+  background: #111111;
+  color: #ffffff;
+}
+
+/* ---------- Compact header for narrow phones (360–480px) ---------- */
+@media (max-width: 480px) {
+  .app-header {
+    gap: 6px;
+  }
+  .brand {
+    gap: 8px;
+  }
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-mark .ic {
+    width: 34px;
+    height: 34px;
+  }
+  .brand-text strong {
+    font-size: 14.5px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .brand-sub {
+    display: none;
+  }
+  .header-actions {
+    gap: 4px;
+  }
+  .header-actions .icon-btn {
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+    border-radius: 12px;
+  }
+  .lang-picker {
+    height: 40px;
+    padding: 0 2px 0 5px;
+    border-radius: 12px;
+  }
+  .lang-globe {
+    font-size: 11px;
+  }
+  .lang-select {
+    min-width: 30px;
+    padding: 0 13px 0 2px;
+    font-size: 10.5px;
+  }
+  .lang-chevron {
+    right: 3px;
+    width: 11px;
+    height: 11px;
+  }
+  [data-theme="sketch"] .header-actions .icon-btn,
+  [data-theme="sketch"] .lang-picker {
+    border-width: 1.5px;
+  }
+}

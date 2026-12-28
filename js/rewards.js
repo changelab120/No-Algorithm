@@ -1,6 +1,8 @@
 // No Algorithm — focus rewards: saved time, streak, points, badges, titles
 
 import { NOISES } from './noise.js';
+import { tr } from './i18n.js';
+import { esc } from './util.js';
 
 export const POINT_RULES = {
   perMinuteWatch: 1,
@@ -8,6 +10,26 @@ export const POINT_RULES = {
   pomodoroComplete: 15,
   note: 2,
 };
+
+// v1.5.5 — one transparent list of how points are earned. The Hall of Fame and
+// the Rewards sheet both render from this array, and every value comes from
+// POINT_RULES so the UI can never drift from the actual point logic.
+export const POINT_RULE_ITEMS = [
+  { id: 'watch', emoji: '▶️', key: '집중 시청 1분당 +{0}P', value: POINT_RULES.perMinuteWatch },
+  { id: 'note', emoji: '📝', key: '타임스탬프 메모 1개당 +{0}P', value: POINT_RULES.note },
+  { id: 'complete', emoji: '🎬', key: '영상 완주 +{0}P', value: POINT_RULES.videoComplete },
+  { id: 'pomodoro', emoji: '⏱️', key: '포모도로 완주 +{0}P', value: POINT_RULES.pomodoroComplete },
+];
+
+/** Renders the point-rule chips as translated HTML (already localized via tr()). */
+export function pointRulesHTML() {
+  return POINT_RULE_ITEMS.map(
+    (item) =>
+      `<span class="point-chip" role="listitem" data-point-rule="${esc(item.id)}"><span class="point-chip-emoji" aria-hidden="true">${item.emoji}</span><span class="point-chip-text">${esc(
+        tr(item.key, [item.value])
+      )}</span></span>`
+  ).join('');
+}
 
 export const TITLES = [
   { id: 'starter', name: '첫 걸음', desc: '첫 집중 포인트를 모았어요', test: (r) => r.lifetimePoints > 0 },

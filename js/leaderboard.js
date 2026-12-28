@@ -12,6 +12,8 @@
 // `setLeaderboardAdapter()` — the Hall of Fame UI in js/hall.js does not change.
 
 export const HALL_STORAGE_KEY = 'no-distraction:hall:v1';
+// v1.5.5: remembers whether the visitor hid the demo rows in the Hall of Fame.
+export const HALL_DEMO_HIDDEN_KEY = 'no-distraction:hall:demo-hidden';
 
 export const GLOBAL_WORLD = { id: 'global', flag: '🌍', label: 'Global' };
 
@@ -159,19 +161,34 @@ export function buildMyEntry({ nickname = '', world = 'en', savedSec = 0, streak
 /**
  * Merges my card into a board: my card joins the Global board and its own
  * world's board. Returns rows flagged `isMe` with 1-based `rank`.
+ *
+ * v1.5.5 rank fix: the previous version replaced the last top-N row with my
+ * pinned card (`slice(0, limit - 1)` + me), which dropped rank N and made the
+ * list jump e.g. 11 → 13. Now the full top-N list stays sequential (1..N) and
+ * my card is pinned below it with its real rank across the whole list. When the
+ * gap is larger than one rank (e.g. 27th), `gapBefore` marks a “⋯” divider.
  */
 export function mergeMyEntry(entries, myEntry, world, limit = 12) {
   const rows = (Array.isArray(entries) ? entries : []).map((e) => ({ ...e, isMe: false }));
-  const hasMe = myEntry && myEntry.name;
-  if (hasMe && (world === 'global' || world === myEntry.world)) {
+  const hasMe = Boolean(myEntry && myEntry.name);
+  const belongs = hasMe && (world === 'global' || world === myEntry.world);
+  if (belongs) {
     rows.push({ ...myEntry, isMe: true });
   }
   rows.sort(compareEntries);
   const ranked = rows.map((row, i) => ({ ...row, rank: i + 1 }));
-  let out = ranked.slice(0, limit);
-  // Make sure my card is always visible when it belongs on this board.
-  if (hasMe && (world === 'global' || world === myEntry.world) && !out.some((r) => r.isMe)) {
-    out = [...out.slice(0, Math.max(0, limit - 1)), ranked.find((r) => r.isMe)];
+  const out = ranked.slice(0, limit);
+  // Make sure my card is visible when it belongs on this board: pin it below
+  // the complete top-N list, keeping its accurately computed rank.
+  if (belongs && !out.some((r) => r.isMe)) {
+    const meRow = ranked.find((r) => r.isMe);
+    if (meRow) {
+      out.push({
+        ...meRow,
+        pinned: true,
+        gapBefore: meRow.rank > out.length + 1,
+      });
+    }
   }
   return out;
 }

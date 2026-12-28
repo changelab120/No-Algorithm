@@ -5,13 +5,17 @@
 //    "Preview / Demo data — live sync coming soon" in the UI.
 //  • "My card" is built only from this browser's localStorage rewards record.
 //  • Swapping in a live backend later = setLeaderboardAdapter() in leaderboard.js.
+//  • v1.5.5: point rules box, demo-data show/hide toggle (persisted), and the
+//    sequential-rank fix when my card is pinned below the top-N list.
 
 import { esc } from './util.js';
 import { getLanguage, onLanguageChange, tr } from './i18n.js';
+import { pointRulesHTML } from './rewards.js';
 import {
   GLOBAL_WORLD,
   HALL_WORLDS,
   HALL_STORAGE_KEY,
+  HALL_DEMO_HIDDEN_KEY,
   worldById,
   isWorldId,
   fetchHallBoard,
@@ -20,6 +24,9 @@ import {
 } from './leaderboard.js';
 
 const BOARD_LIMIT = 12;
+// Fetch enough rows to compute my card's true rank across the whole list even
+// when it is pinned below the visible top-12 (v1.5.5 rank fix).
+const BOARD_FETCH_LIMIT = 200;
 
 function loadProfile() {
   try {
@@ -47,6 +54,22 @@ function saveProfile(profile) {
   }
 }
 
+function loadDemoHidden() {
+  try {
+    return localStorage.getItem(HALL_DEMO_HIDDEN_KEY) === '1';
+  } catch (error) {
+    return false;
+  }
+}
+
+function saveDemoHidden(hidden) {
+  try {
+    localStorage.setItem(HALL_DEMO_HIDDEN_KEY, hidden ? '1' : '0');
+  } catch (error) {
+    /* ignore */
+  }
+}
+
 function defaultWorld() {
   const lang = getLanguage();
   return HALL_WORLDS.some((w) => w.id === lang) ? lang : 'en';
@@ -68,12 +91,16 @@ export function initHall({ getStats } = {}) {
     filters: dlg.querySelector('#hall-filters'),
     meta: dlg.querySelector('#hall-board-meta'),
     list: dlg.querySelector('#hall-list'),
+    pointRules: dlg.querySelector('#hall-point-rules'),
+    demoToggle: dlg.querySelector('#hall-demo-toggle'),
   };
 
   let profile = loadProfile();
   let activeWorld = 'global';
   let boardToken = 0;
   let boardRows = [];
+  let lastBoard = { source: 'demo', entries: [], total: 0, world: 'global' };
+  let demoHidden = loadDemoHidden();
   let savedFlash = false;
 
   const stats = () => {
@@ -108,6 +135,17 @@ export function initHall({ getStats } = {}) {
       (w) => `<option value="${esc(w.id)}">${w.flag} ${esc(tr(w.label))}</option>`
     ).join('');
     els.world.value = myWorld();
+  }
+
+  function renderPointRules() {
+    if (!els.pointRules) return;
+    els.pointRules.innerHTML = pointRulesHTML();
+  }
+
+  function renderDemoToggle() {
+    if (!els.demoToggle) return;
+    els.demoToggle.textContent = tr(demoHidden ? '예시 데이터 보기' : '예시 데이터 숨기기');
+    els.demoToggle.setAttribute('aria-pressed', demoHidden ? 'true' : 'false');
   }
 
   function renderMe() {
@@ -148,30 +186,49 @@ export function initHall({ getStats } = {}) {
     const token = ++boardToken;
     const world = activeWorld;
     const entry = myEntry();
-    fetchHallBoard({ world, limit: BOARD_LIMIT }).then((board) => {
+    fetchHallBoard({ world, limit: BOARD_FETCH_LIMIT }).then((board) => {
       if (token !== boardToken) return;
-      const rows = mergeMyEntry(board.entries, entry, world, BOARD_LIMIT);
-      boardRows = rows;
+      lastBoard = board;
+      boardRows = mergeMyEntry(board.entries, entry, world, BOARD_LIMIT);
       renderRows(world, board);
     });
   }
 
   function renderRows(world, board) {
-    const rows = boardRows;
-    const demoCount = rows.filter((r) => !r.isMe).length;
-    els.meta.textContent =
-      board.source === 'demo'
-        ? `데모 데이터 ${demoCount}명${rows.some((r) => r.isMe) ? ' · 내 카드 포함' : ''}`
-        : `${demoCount}명의 기록${rows.some((r) => r.isMe) ? ' · 내 카드 포함' : ''}`;
-    if (!rows.length) {
-      els.list.innerHTML = '<li class="hall-empty">아직 이 월드에는 기록이 없어요. 첫 번째 주인이 되어 보세요!</li>';
+    const allRows = boardRows;
+    const myRow = allRows.find((r) => r.isMe) || null;
+    const demoCount = allRows.filter((r) => !r.isMe).length;
+    const visible = demoHidden ? allRows.filter((r) => r.isMe) : allRows;
+
+    if (board.source === 'demo') {
+      if (demoHidden) {
+        els.meta.textContent = tr('예시 데이터 숨김 · 내 카드만 표시');
+      } else {
+        els.meta.textContent = `데모 데이터 ${demoCount}명${myRow ? ' · 내 카드 포함' : ''}`;
+      }
+    } else if (demoHidden) {
+      els.meta.textContent = tr('예시 데이터 숨김 · 내 카드만 표시');
+    } else {
+      els.meta.textContent = `${demoCount}명의 기록${myRow ? ' · 내 카드 포함' : ''}`;
+    }
+
+    if (!visible.length) {
+      els.list.innerHTML = demoHidden
+        ? `<li class="hall-empty">${esc(
+            tr('예시 데이터를 숨겼어요. 닉네임을 정하면 내 카드가 여기 보여요.')
+          )}</li>`
+        : `<li class="hall-empty">${esc(tr('아직 이 월드에는 기록이 없어요. 첫 번째 주인이 되어 보세요!'))}</li>`;
       return;
     }
-    els.list.innerHTML = rows
+
+    els.list.innerHTML = visible
       .map((row) => {
         const w = worldById(row.world) || worldById('en');
-        return `<li class="hall-row${row.isMe ? ' is-me' : ''}${row.rank <= 3 ? ' is-top' : ''}">
-          <span class="hall-rank">${row.rank}</span>
+        const gap = row.pinned && row.gapBefore
+          ? '<li class="hall-gap" aria-hidden="true">⋯</li>'
+          : '';
+        return `${gap}<li class="hall-row${row.isMe ? ' is-me' : ''}${row.rank <= 3 ? ' is-top' : ''}${row.pinned ? ' is-pinned' : ''}">
+          <span class="hall-rank" aria-label="${row.rank}">${row.rank}</span>
           <span class="hall-flag" aria-hidden="true">${w.flag}</span>
           <span class="hall-who">
             <strong data-no-i18n>${esc(row.name)}</strong>
@@ -189,6 +246,8 @@ export function initHall({ getStats } = {}) {
 
   function renderAll() {
     fillWorldSelect();
+    renderPointRules();
+    renderDemoToggle();
     renderMe();
     renderFilters();
     renderBoard();
@@ -203,6 +262,15 @@ export function initHall({ getStats } = {}) {
     renderFilters();
     renderBoard();
   });
+
+  if (els.demoToggle) {
+    els.demoToggle.addEventListener('click', () => {
+      demoHidden = !demoHidden;
+      saveDemoHidden(demoHidden);
+      renderDemoToggle();
+      renderRows(activeWorld, lastBoard);
+    });
+  }
 
   els.save.addEventListener('click', () => {
     const nickname = els.nickname.value.trim().slice(0, 18);
@@ -248,6 +316,8 @@ export function initHall({ getStats } = {}) {
     else {
       // keep selects/renderers fresh for the next open
       fillWorldSelect();
+      renderPointRules();
+      renderDemoToggle();
     }
   });
 

@@ -7,6 +7,9 @@
   <meta name="description" content="No Algorithm is a free, distraction-free YouTube focus player: watch only the video you choose, with no recommendations, Shorts, comments or notifications. Includes a Pomodoro & stopwatch focus timer, timestamp study notes, a study log and white noise — works offline in 9 languages.">
   <meta name="keywords" content="No Algorithm, distraction-free YouTube, YouTube focus player, study timer, Pomodoro, stopwatch, watch YouTube without recommendations, no Shorts, focus app, study notes, PWA">
   <link rel="canonical" href="https://changelab120.github.io/No-Algorithm/">
+  <link rel="sitemap" type="application/xml" href="./sitemap.xml">
+  <!-- Search-engine verification: add Google Search Console / Naver Search Advisor meta tags here when issued. Do not invent fake verification tags. -->
+  <meta name="robots" content="index, follow">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="No Algorithm">
   <meta property="og:title" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
@@ -42,13 +45,18 @@
     "browserRequirements": "Requires JavaScript and a modern browser (Chrome, Safari, Edge, Firefox).",
     "inLanguage": ["ko", "en", "zh-CN", "hi", "es", "fr", "pt", "ja", "id"],
     "isAccessibleForFree": true,
+    "softwareVersion": "1.5.5",
+    "dateModified": "2026-12-28",
     "offers": {
       "@type": "Offer",
       "price": "0",
       "priceCurrency": "USD"
     },
     "image": "https://changelab120.github.io/No-Algorithm/og-image.png",
-    "screenshot": "https://changelab120.github.io/No-Algorithm/og-image.png",
+    "screenshot": [
+      "https://changelab120.github.io/No-Algorithm/og-image.png",
+      "https://changelab120.github.io/No-Algorithm/preview-v5-1-ko-home.png"
+    ],
     "featureList": [
       "Distraction-free YouTube focus player (no recommendations, Shorts, comments or notifications)",
       "Focus lock overlay with open ad-skip area",
@@ -57,13 +65,20 @@
       "Study log with heatmap and session history",
       "Focus rewards, badges and white noise",
       "Subscription RSS feed and playlist import",
+      "1-minute tutorial and back-button navigation with exit confirmation",
       "Offline-ready PWA in 9 languages"
     ],
     "author": {
-      "@type": "Person",
-      "name": "choiyunjeong",
-      "url": "https://github.com/changelab120"
-    }
+      "@type": "Organization",
+      "name": "No Algorithm",
+      "url": "https://github.com/changelab120/No-Algorithm"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "No Algorithm",
+      "url": "https://changelab120.github.io/No-Algorithm/"
+    },
+    "sameAs": ["https://github.com/changelab120/No-Algorithm"]
   }
   </script>
   <meta name="theme-color" content="#ffffff">
@@ -275,6 +290,8 @@
     <symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
     <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.6-1.7"/></symbol>
     <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9.5 18h5"/></symbol>
+    <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.3a2.7 2.7 0 1 1 4.3 2.2c-.9.6-1.7 1.2-1.7 2.4"/><circle cx="12" cy="17.2" r="0.7" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.4"/><path d="M10.8 18.6h2.4"/></symbol>
   </svg>
 
   <div class="bg-glow" aria-hidden="true"></div>
@@ -295,6 +312,9 @@
         </button>
         <button id="rewards-btn" class="icon-btn" type="button" aria-label="집중 리워드 보기" title="집중 리워드">
           <svg class="ic" aria-hidden="true"><use href="#i-award"></use></svg>
+        </button>
+        <button id="tutorial-btn" class="icon-btn" type="button" aria-label="튜토리얼 보기" title="1분 튜토리얼">
+          <svg class="ic" aria-hidden="true"><use href="#i-help"></use></svg>
         </button>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="라이트 모드로 전환" title="테마 전환 (다크 → 라이트 → 스케치)">
           <svg class="ic" aria-hidden="true"><use href="#i-sun"></use></svg>
@@ -470,6 +490,18 @@
                 </button>
               </div>
             </div>
+            <div class="controls-quick-row" role="group" aria-label="타이머·메모 바로가기">
+              <button type="button" id="ctrl-timer-btn" class="ctrl-mini" aria-label="집중 타이머로 이동">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="#i-timer"></use></svg>
+                <span class="ctrl-mini-label">집중 타이머</span>
+                <span id="ctrl-timer-state" class="ctrl-mini-state" aria-live="off"></span>
+              </button>
+              <button type="button" id="ctrl-memo-btn" class="ctrl-mini" aria-label="타임스탬프 메모로 이동">
+                <svg class="ic ic-sm" aria-hidden="true"><use href="#i-note"></use></svg>
+                <span class="ctrl-mini-label">타임스탬프 메모</span>
+                <span id="ctrl-memo-badge" class="ctrl-mini-badge" hidden>0</span>
+              </button>
+            </div>
             <div id="speed-row" class="speed-row" hidden>
               <button type="button" class="speed-chip" data-rate="0.75">0.75×</button>
               <button type="button" class="speed-chip" data-rate="1">1.0×</button>
@@ -488,7 +520,7 @@
             </div>
           </section>
 
-          <section class="card timer-card" id="timer-card" aria-label="집중 타이머">
+          <section class="card timer-card" id="focus-timer" aria-label="집중 타이머">
             <div class="card-head">
               <h3>집중 타이머</h3>
               <div class="seg seg-sm" id="timer-mode-seg" role="tablist" aria-label="타이머 모드">
@@ -545,7 +577,7 @@
             <p id="timer-hint" class="hint-text"></p>
           </section>
 
-          <section class="card notes-card" aria-label="타임스탬프 메모">
+          <section class="card notes-card" id="timestamp-notes" aria-label="타임스탬프 메모">
             <div class="card-head">
               <h3>타임스탬프 메모 <span id="notes-count" class="count-badge">0</span></h3>
               <div class="notes-export">
@@ -1070,7 +1102,7 @@
             <div class="set-row">
               <div class="set-row-label">
                 <strong>버전</strong>
-                <small>No Algorithm <span id="app-version">1.5.4</span> · 오프라인 지원 PWA</small>
+                <small>No Algorithm <span id="app-version">1.5.5</span> · 오프라인 지원 PWA</small>
               </div>
               <button type="button" class="pill-btn" id="update-app-btn" hidden>업데이트 적용</button>
             </div>
@@ -1431,7 +1463,10 @@
         <div id="dlg-rw-badges" class="badge-grid"></div>
       </div>
 
-      <p class="form-hint" id="dlg-rw-rules">포인트: 집중 시청 1분 +1P · 영상 완주 +10P · 포모도로 완주 +15P · 타임스탬프 메모 +2P</p>
+      <div class="rw-section">
+        <h3 class="rw-h">포인트 산정 기준</h3>
+        <div id="dlg-rw-rules" class="point-rules" role="list" aria-label="포인트 산정 기준"></div>
+      </div>
     </div>
   </dialog>
 
@@ -1487,7 +1522,10 @@
       <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
     </div>
     <div class="sheet-body">
-      <p class="hall-demo-badge">Preview / Demo data — live sync coming soon</p>
+      <div class="hall-demo-row">
+        <p class="hall-demo-badge">Preview / Demo data — live sync coming soon</p>
+        <button type="button" id="hall-demo-toggle" class="mini-btn hall-demo-toggle" aria-pressed="false">예시 데이터 숨기기</button>
+      </div>
       <p class="form-hint hall-demo-note">GitHub Pages는 서버·데이터베이스가 없는 정적 호스팅이라 지금 보이는 순위는 데모 데이터예요. 실제 이용자들의 기록이 아니며, 내 카드와 기록은 이 기기의 브라우저에만 저장돼요.</p>
       <section class="hall-me" aria-labelledby="hall-me-title">
         <div class="card-head">
@@ -1508,10 +1546,91 @@
         </div>
         <p id="hall-me-hint" class="form-hint">닉네임과 월드를 정하면 명예의 전당에 내 카드가 표시돼요.</p>
       </section>
+      <section class="hall-points" aria-labelledby="hall-points-title">
+        <h3 id="hall-points-title" class="hall-points-title">포인트 산정 기준</h3>
+        <div id="hall-point-rules" class="point-rules" role="list" aria-label="포인트 산정 기준"></div>
+      </section>
       <div id="hall-filters" class="chip-row hall-filters" role="tablist" aria-label="월드 선택"></div>
       <p id="hall-board-meta" class="form-hint hall-board-meta"></p>
       <ol id="hall-list" class="hall-list"></ol>
       <p class="form-hint hall-foot">실시간 글로벌 랭킹 연동을 준비 중이에요. 랭킹 데이터는 어댑터(js/leaderboard.js)로 분리돼 있어 서버(Supabase·Firebase·Cloudflare D1)를 연결하면 바로 전 세계 기록으로 바뀌어요.</p>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-exit" class="sheet sheet-sm exit-sheet" aria-labelledby="exit-title" aria-describedby="exit-quote">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-body confirm-body exit-body">
+      <span class="exit-icon" aria-hidden="true"><svg class="ic"><use href="#i-logo"></use></svg></span>
+      <h2 id="exit-title" class="confirm-title">앱을 종료하시겠습니까?</h2>
+      <blockquote id="exit-quote" class="exit-quote" data-no-i18n></blockquote>
+      <div class="sheet-actions exit-actions">
+        <button type="button" class="btn btn-primary btn-grow" id="exit-stay">계속 집중하기</button>
+        <button type="button" class="btn btn-ghost" id="exit-leave">종료</button>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="dlg-tutorial" class="sheet tutorial-sheet" aria-labelledby="dlg-tutorial-title">
+    <div class="sheet-grip" aria-hidden="true"></div>
+    <div class="sheet-head">
+      <h2 id="dlg-tutorial-title"><svg class="ic ic-sm" aria-hidden="true"><use href="#i-help"></use></svg>1분 튜토리얼</h2>
+      <button type="button" class="icon-btn" data-close-dialog aria-label="닫기"><svg class="ic" aria-hidden="true"><use href="#i-close"></use></svg></button>
+    </div>
+    <div class="sheet-body">
+      <p class="tutorial-intro">처음이어도 괜찮아요. 아래 6단계만 보면 바로 쓸 수 있어요.</p>
+      <ol class="tutorial-steps">
+        <li class="tutorial-step">
+          <span class="tutorial-num" aria-hidden="true">1</span>
+          <span class="tutorial-ic" aria-hidden="true"><svg class="ic"><use href="#i-rss"></use></svg></span>
+          <div class="tutorial-copy">
+            <strong>채널 추가 & 피드 보기</strong>
+            <p>구독 채널 URL이나 @핸들을 등록하면 새 영상만 모아 보여줘요. 여러 줄 일괄 등록, CSV·OPML 가져오기도 되고, 쇼츠 포함/제외를 고를 수 있어요.</p>
+          </div>
+        </li>
+        <li class="tutorial-step">
+          <span class="tutorial-num" aria-hidden="true">2</span>
+          <span class="tutorial-ic" aria-hidden="true"><svg class="ic"><use href="#i-shield"></use></svg></span>
+          <div class="tutorial-copy">
+            <strong>집중 시청</strong>
+            <p>영상 링크를 붙여넣으면 추천·쇼츠·댓글 없이 그 영상만 재생해요. 집중 잠금, 배속, 전체화면과 방금 추가한 타이머·메모 미니 버튼을 써 보세요.</p>
+          </div>
+        </li>
+        <li class="tutorial-step">
+          <span class="tutorial-num" aria-hidden="true">3</span>
+          <span class="tutorial-ic" aria-hidden="true"><svg class="ic"><use href="#i-timer"></use></svg></span>
+          <div class="tutorial-copy">
+            <strong>집중 타이머 & 타임스탬프 메모</strong>
+            <p>포모도로와 스톱워치로 집중 시간을 재요. 메모를 남기면 지금 재생 위치가 자동으로 기록되고, 마크다운·인증 이미지로 저장할 수 있어요.</p>
+          </div>
+        </li>
+        <li class="tutorial-step">
+          <span class="tutorial-num" aria-hidden="true">4</span>
+          <span class="tutorial-ic" aria-hidden="true"><svg class="ic"><use href="#i-trophy"></use></svg></span>
+          <div class="tutorial-copy">
+            <strong>포인트 & 명예의 전당</strong>
+            <p>집중할수록 포인트가 쌓여요. 집중 시청 1분 +1P · 메모 1개 +2P · 영상 완주 +10P · 포모도로 완주 +15P. 기록 탭에서 명예의 전당도 볼 수 있어요.</p>
+          </div>
+        </li>
+        <li class="tutorial-step">
+          <span class="tutorial-num" aria-hidden="true">5</span>
+          <span class="tutorial-ic" aria-hidden="true"><svg class="ic"><use href="#i-key"></use></svg></span>
+          <div class="tutorial-copy">
+            <strong>검색 (API 키 선택 사항)</strong>
+            <p>기본 기능은 API 키 없이 모두 동작해요. 검색 탭과 대량 채널 로딩만 무료 YouTube Data API v3 키를 설정에서 연결하면 안정적으로 쓸 수 있어요.</p>
+          </div>
+        </li>
+        <li class="tutorial-step">
+          <span class="tutorial-num" aria-hidden="true">6</span>
+          <span class="tutorial-ic" aria-hidden="true"><svg class="ic"><use href="#i-phone"></use></svg></span>
+          <div class="tutorial-copy">
+            <strong>폰 앱처럼 설치(PWA) & 뒤로가기</strong>
+            <p>Android Chrome은 ⋮ → 앱 설치, iPhone은 Safari 공유 → 홈 화면에 추가. 뒤로가기를 누르면 이전 화면으로 돌아가고, 처음 화면에서는 종료 확인을 물어봐요.</p>
+          </div>
+        </li>
+      </ol>
+      <div class="tutorial-actions">
+        <button type="button" class="btn btn-primary btn-block" id="tutorial-cta">채널 등록하러 가기</button>
+      </div>
     </div>
   </dialog>
 

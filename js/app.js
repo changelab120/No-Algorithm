@@ -59,6 +59,7 @@ import {
   titleName,
   formatSavedTime,
   localDateKey,
+  pointRulesHTML,
 } from './rewards.js';
 import {
   parseChannelReference,
@@ -78,8 +79,10 @@ import {
   archiveTotals,
   formatStamp,
 } from './archive.js';
-import { initI18n, tr, onLanguageChange } from './i18n.js';
+import { initI18n, tr, onLanguageChange, getLanguage } from './i18n.js';
 import { initHall } from './hall.js';
+import { initNavManager } from './nav.js';
+import { pickExitQuote } from './exit-quotes.js';
 
 // ---------------------------------------------------------------------------
 // App state
@@ -102,6 +105,8 @@ let hasStartedPlayback = false;
 let adMode = false; // YouTube pre-roll / mid-roll ad is playing (state reports paused/cued)
 let adTempUnlock = false; // user tapped “unlock for ad skip” while the focus lock is on
 let hall = null;
+let nav = null;
+let exitDialogOpen = false;
 let playerState = 'unstarted';
 let playerLoadTimeout = null;
 let playRate = 1;
@@ -335,8 +340,12 @@ function applyTheme(theme, { persist = true } = {}) {
 // ---------------------------------------------------------------------------
 // Tabs & navigation
 // ---------------------------------------------------------------------------
-function switchTab(tab) {
+function switchTab(tab, { fromNav = false, replace = false } = {}) {
   const target = ['watch', 'feed', 'library', 'archive', 'search', 'settings'].includes(tab) ? tab : 'watch';
+  if (!fromNav && nav) {
+    if (replace) nav.replaceTab(target);
+    else nav.pushTab(target);
+  }
   activeTab = target;
 
   els.views.forEach((view) => {
@@ -366,7 +375,8 @@ function switchTab(tab) {
 
 function cleanLaunchUrl() {
   try {
-    history.replaceState(null, '', location.pathname);
+    // Keep the navigation state object intact while stripping launch query params.
+    history.replaceState(history.state, '', location.pathname);
   } catch (error) {
     /* ignore */
   }
@@ -410,7 +420,7 @@ function handleLaunchParameters() {
   const tab = params.get('tab');
   if (tab && ['watch', 'feed', 'library', 'archive', 'search', 'settings'].includes(tab)) {
     cleanLaunchUrl();
-    switchTab(tab);
+    switchTab(tab, { replace: true });
   }
 }
 
@@ -705,6 +715,7 @@ function openVideo(videoId, { startTime = null, autoplay = true, silent = false 
 
   currentVideoId = videoId;
   switchTab('watch');
+  if (nav) nav.pushPlayer();
   els.watchHome.hidden = true;
   els.watchPlayer.hidden = false;
   window.scrollTo(0, 0);
@@ -813,7 +824,7 @@ function resetPlaylistMeta() {
     els.videoChips.innerHTML = `<span class="chip chip-playlist">${icon('list', 'ic-xs')}재생목록 …/…</span>`;
   }
   if (els.notesList) els.notesList.innerHTML = '';
-  if (els.notesCount) els.notesCount.textContent = '0';
+  updateNotesBadge(0);
   if (els.notesEmpty) els.notesEmpty.hidden = false;
   if (els.resumeBanner) els.resumeBanner.hidden = true;
   renderEndedDoneState();
@@ -837,6 +848,7 @@ function openChannelPlaylist(channel) {
   };
   currentVideoId = null;
   switchTab('watch');
+  if (nav) nav.pushPlayer();
   els.watchHome.hidden = true;
   els.watchPlayer.hidden = false;
   window.scrollTo(0, 0);
@@ -1224,7 +1236,8 @@ function saveCurrentPosition(force = false) {
   }
 }
 
-function backToHome() {
+function backToHome({ fromNav = false } = {}) {
+  if (!fromNav && nav) nav.removePlayer();
   saveCurrentPosition(true);
   clearPlayerLoadTimeout();
   if (player) player.destroy();
@@ -1383,10 +1396,19 @@ function setLockPlayer(locked) {
 // ---------------------------------------------------------------------------
 // Notes
 // ---------------------------------------------------------------------------
+function updateNotesBadge(count) {
+  const n = Math.max(0, Number(count) || 0);
+  if (els.notesCount) els.notesCount.textContent = String(n);
+  if (els.ctrlMemoBadge) {
+    els.ctrlMemoBadge.textContent = String(n);
+    els.ctrlMemoBadge.hidden = n === 0;
+  }
+}
+
 function renderNotes() {
   const video = currentVideo();
   const notes = video ? [...video.notes].sort((a, b) => a.time - b.time || a.createdAt - b.createdAt) : [];
-  els.notesCount.textContent = String(notes.length);
+  updateNotesBadge(notes.length);
   els.notesEmpty.hidden = notes.length > 0;
   els.notesList.innerHTML = notes
     .map(
@@ -1663,6 +1685,22 @@ function renderTimer(snap) {
   }
   if (els.jumpTimerLabel.textContent !== chipText) els.jumpTimerLabel.textContent = chipText;
   els.jumpTimer.classList.toggle('is-active-timer', snap.status === 'running');
+
+  // v1.5.5 — player-control mini buttons: live timer state + running highlight
+  if (els.ctrlTimerBtn) {
+    let miniState = '';
+    if (snap.status === 'running' || snap.status === 'paused') {
+      miniState = isStopwatch
+        ? formatStopwatch(snap.timeMs).slice(0, 5)
+        : formatTime(Math.ceil(snap.timeMs / 1000), { forceHours: snap.totalMs >= 3600000 });
+    }
+    if (els.ctrlTimerState && els.ctrlTimerState.textContent !== miniState) {
+      els.ctrlTimerState.textContent = miniState;
+    }
+    els.ctrlTimerBtn.classList.toggle('is-active', snap.status === 'running');
+    els.ctrlTimerBtn.classList.toggle('is-paused', snap.status === 'paused');
+    els.ctrlTimerBtn.classList.toggle('is-break', isBreak);
+  }
 
   updateTimerHint();
   updateDocumentTitle(snap);
@@ -1988,6 +2026,7 @@ function showRewardCelebration({ kind = 'video', sessionSec = 0, pointsEarned = 
   overlay.hidden = false;
   document.body.classList.add('celebration-open');
   celebrationOpen = true;
+  if (nav) nav.pushLayer('celebration', () => closeRewardCelebration({ fromNav: true }));
 
   if (!celebration && els.rewardFx) celebration = new CelebrationFX(els.rewardFx);
   const theme = data.settings.theme || 'sketch';
@@ -2001,12 +2040,13 @@ function showRewardCelebration({ kind = 'video', sessionSec = 0, pointsEarned = 
   }
 }
 
-function closeRewardCelebration() {
+function closeRewardCelebration({ fromNav = false } = {}) {
   if (!celebrationOpen) return;
   celebrationOpen = false;
   if (celebration) celebration.stop();
   if (els.rewardCelebration) els.rewardCelebration.hidden = true;
   document.body.classList.remove('celebration-open');
+  if (!fromNav && nav) nav.removeLayer('celebration');
 }
 
 function getNoiseEngine() {
@@ -4206,6 +4246,105 @@ function openLegalDialog(tab = 'privacy') {
 }
 
 // ---------------------------------------------------------------------------
+// v1.5.5 — Point rules box, Tutorial sheet, Exit confirmation & mini jumps
+// ---------------------------------------------------------------------------
+function renderPointRules() {
+  const html = pointRulesHTML();
+  if (els.dlgRwRules) els.dlgRwRules.innerHTML = html;
+  const hallRules = document.getElementById('hall-point-rules');
+  if (hallRules) hallRules.innerHTML = html;
+}
+
+function scrollToCard(card) {
+  if (!card) return;
+  card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  card.classList.remove('pulse');
+  void card.offsetWidth;
+  card.classList.add('pulse');
+}
+
+function jumpToNotesCard() {
+  scrollToCard(els.notesCard);
+  if (els.noteInput) {
+    try {
+      els.noteInput.focus({ preventScroll: true });
+    } catch (error) {
+      els.noteInput.focus();
+    }
+  }
+}
+
+function openTutorialDialog() {
+  if (!els.dlgTutorial) return;
+  if (!els.dlgTutorial.open) els.dlgTutorial.showModal();
+}
+
+function openExitDialog() {
+  if (!els.dlgExit) return;
+  const quote = pickExitQuote(getLanguage());
+  if (els.exitQuote) els.exitQuote.textContent = quote;
+  if (els.dlgExit.open) return;
+  exitDialogOpen = true;
+  try {
+    els.dlgExit.showModal(); // untracked in nav — lives on top of the guard entry
+  } catch (error) {
+    exitDialogOpen = false;
+  }
+}
+
+function attemptWindowClose() {
+  // Only call window.close() where browsers allow it (script-opened window or
+  // installed standalone PWA); otherwise Chrome logs a console warning for nothing.
+  try {
+    let standalone = false;
+    try {
+      standalone = Boolean(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+    } catch (error) {
+      standalone = false;
+    }
+    if (window.opener || window.navigator.standalone || standalone) window.close();
+  } catch (error) {
+    /* ignore */
+  }
+}
+
+function attemptLeaveApp() {
+  attemptWindowClose();
+  setTimeout(() => {
+    if (window.closed) return;
+    toast(
+      tr('모바일 브라우저는 보안상 탭을 닫을 수 없어요. 탭을 직접 닫거나 홈으로 스와이프해 주세요.'),
+      { duration: 4200 }
+    );
+    try {
+      history.back();
+    } catch (error) {
+      /* ignore */
+    }
+    setTimeout(() => {
+      if (window.closed) return;
+      // If the browser stayed on the page (Back at the first history entry did
+      // nothing), restore a live app entry so the app is usable and armed again.
+      if (nav) nav.ensureAppEntry();
+    }, 480);
+  }, 140);
+}
+
+function dismissExitDialog({ leaving = false } = {}) {
+  if (!els.dlgExit || !els.dlgExit.open) {
+    if (!leaving && nav) nav.leaveExit();
+    return;
+  }
+  exitDialogOpen = false;
+  els.dlgExit.close();
+  if (leaving) {
+    attemptLeaveApp();
+  } else if (nav) {
+    nav.leaveExit();
+  }
+}
+
+// ---------------------------------------------------------------------------
 // Settings
 // ---------------------------------------------------------------------------
 function updateSegActive(container, dataAttr, currentValue) {
@@ -4567,6 +4706,32 @@ function wireEvents() {
   });
   els.installBtn.addEventListener('click', triggerInstall);
   els.installBtnSettings.addEventListener('click', triggerInstall);
+  if (els.tutorialBtn) els.tutorialBtn.addEventListener('click', openTutorialDialog);
+  if (els.tutorialCta) {
+    els.tutorialCta.addEventListener('click', () => {
+      if (els.dlgTutorial && els.dlgTutorial.open) els.dlgTutorial.close();
+      switchTab('feed');
+      setTimeout(() => {
+        if (els.feedInput) {
+          try {
+            els.feedInput.focus({ preventScroll: true });
+          } catch (error) {
+            /* focus is optional */
+          }
+        }
+      }, 160);
+    });
+  }
+  if (els.exitStay) els.exitStay.addEventListener('click', () => dismissExitDialog({ leaving: false }));
+  if (els.exitLeave) els.exitLeave.addEventListener('click', () => dismissExitDialog({ leaving: true }));
+  if (els.dlgExit) {
+    els.dlgExit.addEventListener('close', () => {
+      // Closed by the X/backdrop/Escape path (not via the two buttons above).
+      if (!exitDialogOpen) return;
+      exitDialogOpen = false;
+      if (nav) nav.leaveExit();
+    });
+  }
   els.tabbar.addEventListener('click', (event) => {
     const button = event.target.closest('.tab-btn');
     if (button) switchTab(button.dataset.tab);
@@ -4624,12 +4789,9 @@ function wireEvents() {
   els.videoInfoBtn.addEventListener('click', () => {
     if (currentVideoId) openVideoSheet(currentVideoId);
   });
-  els.jumpTimer.addEventListener('click', () => {
-    els.timerCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    els.timerCard.classList.remove('pulse');
-    void els.timerCard.offsetWidth;
-    els.timerCard.classList.add('pulse');
-  });
+  els.jumpTimer.addEventListener('click', () => scrollToCard(els.timerCard));
+  if (els.ctrlTimerBtn) els.ctrlTimerBtn.addEventListener('click', () => scrollToCard(els.timerCard));
+  if (els.ctrlMemoBtn) els.ctrlMemoBtn.addEventListener('click', jumpToNotesCard);
 
   els.playToggle.addEventListener('click', togglePlayback);
   els.skipBack.addEventListener('click', () => {
@@ -5435,6 +5597,11 @@ function cacheElements() {
     playerBack: 'player-back',
     jumpTimer: 'jump-timer',
     jumpTimerLabel: 'jump-timer-label',
+    ctrlTimerBtn: 'ctrl-timer-btn',
+    ctrlTimerState: 'ctrl-timer-state',
+    ctrlMemoBtn: 'ctrl-memo-btn',
+    ctrlMemoBadge: 'ctrl-memo-badge',
+    tutorialBtn: 'tutorial-btn',
     videoInfoBtn: 'video-info-btn',
     playerFrame: 'player-frame',
     ytPlayer: 'yt-player',
@@ -5475,7 +5642,8 @@ function cacheElements() {
     fsBtn: 'fs-btn',
     speedRow: 'speed-row',
     lockToggle: 'lock-toggle',
-    timerCard: 'timer-card',
+    timerCard: 'focus-timer',
+    notesCard: 'timestamp-notes',
     timerModeSeg: 'timer-mode-seg',
     timerDial: 'timer-dial',
     timerLegendLive: 'timer-legend-live',
@@ -5520,6 +5688,7 @@ function cacheElements() {
     playlistImportBtn: 'playlist-import-btn',
     playlistStatus: 'playlist-status',
     dlgRewards: 'dlg-rewards',
+    dlgRwRules: 'dlg-rw-rules',
     dlgRwSaved: 'dlg-rw-saved',
     dlgRwStreak: 'dlg-rw-streak',
     dlgRwBest: 'dlg-rw-best',
@@ -5714,6 +5883,14 @@ function cacheElements() {
     importMergeBtn: 'import-merge-btn',
     importReplaceBtn: 'import-replace-btn',
 
+    dlgTutorial: 'dlg-tutorial',
+    tutorialCta: 'tutorial-cta',
+    dlgExit: 'dlg-exit',
+    exitTitle: 'exit-title',
+    exitQuote: 'exit-quote',
+    exitStay: 'exit-stay',
+    exitLeave: 'exit-leave',
+
     toasts: 'toasts',
   };
   for (const [key, id] of Object.entries(map)) {
@@ -5743,9 +5920,23 @@ function init() {
       points: data.rewards.lifetimePoints || 0,
     }),
   });
+  // v1.5.5 — History API back stack: tabs, dialogs, player view & exit guard.
+  nav = initNavManager({
+    initialTab: activeTab,
+    getActiveTab: () => activeTab,
+    onTabApply: (tab) => switchTab(tab, { fromNav: true }),
+    onPlayerExit: () => backToHome({ fromNav: true }),
+    onExitRequest: () => openExitDialog(),
+  });
+  if (els.dlgExit) nav.markUntrackedDialog(els.dlgExit);
+  renderPointRules();
   onLanguageChange(() => {
     try {
       updateDocumentTitle(timer.getSnapshot());
+      renderPointRules();
+      if (els.dlgExit && els.dlgExit.open && els.exitQuote) {
+        els.exitQuote.textContent = pickExitQuote(getLanguage());
+      }
       if (els.dlgCert && els.dlgCert.open) {
         const video = currentVideo();
         if (video) updateCertDialog(video, certFormat());
