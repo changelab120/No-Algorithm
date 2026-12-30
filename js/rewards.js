@@ -7,7 +7,7 @@ import { esc } from './util.js';
 export const POINT_RULES = {
   perMinuteWatch: 1,
   videoComplete: 10,
-  // v1.5.6 — Pomodoro pays 1P per full 10 focused minutes, not a flat bonus.
+  // v1.5.6 — Pomodoro pays 1점 per full 10 focused minutes, not a flat bonus.
   pomodoroPointsPerUnit: 1,
   pomodoroUnitMin: 10,
   note: 2,
@@ -15,7 +15,7 @@ export const POINT_RULES = {
 
 /**
  * v1.5.6 — Pomodoro points from the actual focused seconds of the session.
- * 1P per full 10 minutes (floor): 30s → 0P, 9m59s → 0P, 10m → 1P, 25m → 2P, 50m → 5P.
+ * 1점 per full 10 minutes (floor): 30s → 0점, 9m59s → 0점, 10m → 1점, 25m → 2점, 50m → 5점.
  */
 export function pomodoroPoints(elapsedSec) {
   const sec = Math.max(0, Number(elapsedSec) || 0);
@@ -27,10 +27,10 @@ export function pomodoroPoints(elapsedSec) {
 // the Rewards sheet both render from this array, and every value comes from
 // POINT_RULES so the UI can never drift from the actual point logic.
 export const POINT_RULE_ITEMS = [
-  { id: 'watch', emoji: '▶️', key: '집중 시청 1분당 +{0}P', value: POINT_RULES.perMinuteWatch },
-  { id: 'note', emoji: '📝', key: '타임스탬프 메모 1개당 +{0}P', value: POINT_RULES.note },
-  { id: 'complete', emoji: '🎬', key: '영상 완주 +{0}P', value: POINT_RULES.videoComplete },
-  { id: 'pomodoro', emoji: '⏱️', key: '포모도로 10분당 +{0}P', value: POINT_RULES.pomodoroPointsPerUnit },
+  { id: 'watch', emoji: '▶️', key: '집중 시청 1분당 +{0}점', value: POINT_RULES.perMinuteWatch },
+  { id: 'note', emoji: '📝', key: '시간 표시 메모 1개당 +{0}점', value: POINT_RULES.note },
+  { id: 'complete', emoji: '🎬', key: '영상 완주 +{0}점', value: POINT_RULES.videoComplete },
+  { id: 'pomodoro', emoji: '⏱️', key: '집중 타이머 10분당 +{0}점', value: POINT_RULES.pomodoroPointsPerUnit },
 ];
 
 /** Renders the point-rule chips as translated HTML (already localized via tr()). */
@@ -44,27 +44,27 @@ export function pointRulesHTML() {
 }
 
 export const TITLES = [
-  { id: 'starter', name: '첫 걸음', desc: '첫 집중 포인트를 모았어요', test: (r) => r.lifetimePoints > 0 },
-  { id: 'deep-worker', name: '딥 워커', desc: '포모도로 10회 완주', test: (r) => r.pomodoros >= 10 },
+  { id: 'starter', name: '첫 걸음', desc: '첫 보상 점수를 모았어요', test: (r) => r.lifetimePoints > 0 },
+  { id: 'deep-worker', name: '딥 워커', desc: '집중 타이머 10회 완주', test: (r) => r.pomodoros >= 10 },
   { id: 'time-keeper', name: '시간 도둑', desc: '되찾은 시간 5시간 돌파', test: (r) => r.savedSec >= 5 * 3600 },
-  { id: 'note-master', name: '노트 마스터', desc: '타임스탬프 메모 50개', test: (r) => r.notesAdded >= 50 },
+  { id: 'note-master', name: '노트 마스터', desc: '시간 표시 메모 50개', test: (r) => r.notesAdded >= 50 },
   { id: 'algorithm-slayer', name: '알고리즘 킬러', desc: '되찾은 시간 20시간 돌파', test: (r) => r.savedSec >= 20 * 3600 },
 ];
 
 export const BADGES = [
-  { id: 'first-note', group: '메모', name: '첫 메모', emoji: '📝', desc: '첫 타임스탬프 메모를 남겼어요', test: (r) => r.notesAdded >= 1 },
+  { id: 'first-note', group: '메모', name: '첫 메모', emoji: '📝', desc: '첫 시간 표시 메모를 남겼어요', test: (r) => r.notesAdded >= 1 },
   { id: 'notes-10', group: '메모', name: '메모 수집가', emoji: '🗂️', desc: '메모 10개를 모았어요', test: (r) => r.notesAdded >= 10 },
   { id: 'first-video', group: '완주', name: '첫 완주', emoji: '🎬', desc: '첫 영상을 끝까지 봤어요', test: (r) => r.completions >= 1 },
   { id: 'weekly-3', group: '주간', name: '주간 3회 완주', emoji: '📅', desc: '최근 7일 동안 3번 완주했어요', test: (r, extra) => extra.weekCompletions >= 3 },
   { id: 'total-10', group: '누적', name: '완주 10회', emoji: '🏆', desc: '누적 10번 완주했어요', test: (r) => r.completions >= 10 },
-  { id: 'first-pomodoro', group: '포모도로', name: '첫 포모도로', emoji: '⏱️', desc: '첫 포모도로 세션을 마쳤어요', test: (r) => r.pomodoros >= 1 },
-  { id: 'pomodoro-10', group: '포모도로', name: '포모도로 10회', emoji: '🔥', desc: '포모도로 10회 완주', test: (r) => r.pomodoros >= 10 },
+  { id: 'first-pomodoro', group: '집중 타이머', name: '첫 집중 타이머', emoji: '⏱️', desc: '첫 집중 타이머 세션을 마쳤어요', test: (r) => r.pomodoros >= 1 },
+  { id: 'pomodoro-10', group: '집중 타이머', name: '집중 타이머 10회', emoji: '🔥', desc: '집중 타이머 10회 완주', test: (r) => r.pomodoros >= 10 },
   { id: 'streak-3', group: '연속', name: '3일 연속', emoji: '🌱', desc: '3일 연속으로 집중했어요', test: (r) => r.streak >= 3 || r.bestStreak >= 3 },
   { id: 'streak-7', group: '연속', name: '7일 연속', emoji: '🌟', desc: '7일 연속으로 집중했어요', test: (r) => r.streak >= 7 || r.bestStreak >= 7 },
   { id: 'saved-1h', group: '되찾은 시간', name: '1시간 되찾기', emoji: '⏳', desc: '되찾은 시간이 1시간을 넘었어요', test: (r) => r.savedSec >= 3600 },
   { id: 'saved-10h', group: '되찾은 시간', name: '10시간 되찾기', emoji: '🧭', desc: '되찾은 시간이 10시간을 넘었어요', test: (r) => r.savedSec >= 10 * 3600 },
-  { id: 'points-100', group: '포인트', name: '포인트 100', emoji: '💎', desc: '집중 포인트 100점을 모았어요', test: (r) => r.lifetimePoints >= 100 },
-  { id: 'points-300', group: '포인트', name: '포인트 300', emoji: '👑', desc: '집중 포인트 300점을 모았어요', test: (r) => r.lifetimePoints >= 300 },
+  { id: 'points-100', group: '점수', name: '점수 100', emoji: '💎', desc: '보상 점수 100점을 모았어요', test: (r) => r.lifetimePoints >= 100 },
+  { id: 'points-300', group: '점수', name: '점수 300', emoji: '👑', desc: '보상 점수 300점을 모았어요', test: (r) => r.lifetimePoints >= 300 },
 ];
 
 export function localDateKey(date = new Date()) {

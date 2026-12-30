@@ -44,10 +44,10 @@ export function buildVideoMarkdown(
     lines.push(tr('- 태그: {0}', [video.tags.map((t) => `#${t}`).join(' ')]));
   }
   lines.push('');
-  lines.push(tr('{0} 타임스탬프 메모 ({1})', [h(headingLevel + 1), notes.length]));
+  lines.push(tr('{0} 시간 표시 메모 ({1})', [h(headingLevel + 1), notes.length]));
   lines.push('');
   if (!notes.length) {
-    lines.push(tr('_아직 타임스탬프 메모가 없어요._'));
+    lines.push(tr('_아직 시간 표시 메모가 없어요._'));
   }
   for (const note of notes) {
     const text = String(note.text || '').replace(/\r/g, '').replace(/\n/g, '\n  ');
@@ -65,7 +65,7 @@ export function buildVideoMarkdown(
     lines.push('');
     lines.push(
       '> ' +
-        tr('No Algorithm · 되찾은 시간 {0} · 집중 포인트 {1}P · 연속 {2}일{3}{4}', [
+        tr('No Algorithm · 되찾은 시간 {0} · 보상 점수 {1}점 · 연속 {2}일{3}{4}', [
           tr(formatSavedTime(r.savedSec || 0)),
           r.lifetimePoints || 0,
           streak,
@@ -86,16 +86,16 @@ export function buildArchiveMarkdown(videos, { rewards = {}, date = new Date(), 
   lines.push(`# ${title}`);
   lines.push('');
   lines.push(tr('- 내보낸 날짜: {0}', [archiveDateKey(date)]));
-  lines.push(tr('- 수록 영상: {0}편 · 타임스탬프 메모 {1}개', [list.length, totalNotes]));
+  lines.push(tr('- 수록 영상: {0}편 · 시간 표시 메모 {1}개', [list.length, totalNotes]));
   lines.push(
-    tr('- 누적 지켜낸 시간: {0} · 집중 포인트 {1}P · 연속 기록 {2}일 (최고 {3}일)', [
+    tr('- 누적 지켜낸 시간: {0} · 보상 점수 {1}점 · 연속 기록 {2}일 (최고 {3}일)', [
       tr(formatSavedTime(r.savedSec || 0)),
       r.lifetimePoints || 0,
       r.streak || 0,
       r.bestStreak || 0,
     ])
   );
-  lines.push(tr('- 영상 완주 {0}편 · 포모도로 {1}회', [r.completions || 0, r.pomodoros || 0]));
+  lines.push(tr('- 영상 완주 {0}편 · 집중 타이머 {1}회', [r.completions || 0, r.pomodoros || 0]));
   lines.push('');
   lines.push('---');
   for (const video of list) {

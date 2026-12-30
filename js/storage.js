@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.5.7';
+export const APP_VERSION = '1.6.0';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -19,12 +19,15 @@ export const LENGTH_OPTIONS = ['any', 'short', 'medium', 'long'];
 export const ORDER_OPTIONS = ['relevance', 'viewCount', 'date'];
 export const THEMES = ['dark', 'light', 'sketch'];
 export const CERT_FORMATS_STORED = ['story', 'feed', 'square'];
+// v1.6.0 — all-age font size: normal / large / xlarge (CSS zoom on <html>)
+export const FONT_SCALES = ['normal', 'large', 'xlarge'];
 
 export function defaultSettings() {
   return {
     theme: 'light',
     monoTheme: true, // v1.3: one-time switch of pre-v1.3 (dark-default) saves to the white monochrome default
     themeChosen: false, // v1.5.7: true once the user picks a theme in settings / header toggle
+    fontScale: 'normal', // v1.6.0: 'normal' | 'large' | 'xlarge'
     lightDefault: true, // v1.5.7: one-time marker — earlier saves defaulted to 'sketch'
     defaultRate: 1,
     lockPlayer: true,
@@ -133,6 +136,7 @@ export function sanitizeSettings(raw) {
     monoTheme: raw.monoTheme === true,
     themeChosen: raw.themeChosen === true,
     lightDefault: raw.lightDefault === true,
+    fontScale: FONT_SCALES.includes(raw.fontScale) ? raw.fontScale : 'normal',
     defaultRate: PLAYBACK_RATES.includes(Number(raw.defaultRate))
       ? Number(raw.defaultRate)
       : defaults.defaultRate,

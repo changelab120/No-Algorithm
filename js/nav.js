@@ -47,6 +47,14 @@ export function initNavManager({
   let patched = false;
   let exitWatcher = null;
   let leavingIntentionally = false;
+  // v1.6.0 — first-gesture re-arm (Samsung Internet / Chrome for Android history
+  // manipulation intervention skips entries that were pushed before any user
+  // gesture; the tab then closes on Back). On the first real touch/click/key we
+  // push a fresh base entry that carries user activation, and re-arm the
+  // CloseWatcher on every gesture so Back opens the exit confirmation.
+  let refreshed = false;
+  let extraBase = 0; // 1 while the gesture-pushed duplicate base entry sits behind us
+  let forwarding = false;
 
   const guardState = () => ({ nd: ND_NAV, role: 'guard' });
   const appState = (depth) => ({ nd: ND_NAV, role: 'app', depth });
@@ -137,6 +145,7 @@ export function initNavManager({
   }
 
   function handlePopState(event) {
+    const wasReconcile = reconciling;
     reconciling = false;
     const st = event.state;
     if (!st || st.nd !== ND_NAV) {
@@ -152,11 +161,27 @@ export function initNavManager({
       clearTimeout(forwardTimer);
       forwardTimer = null;
     }
+    if (forwarding) {
+      // We stepped forward ourselves (leaveExit) — not a Back press.
+      forwarding = false;
+      extraBase = 0;
+      syncExitWatcher();
+      return;
+    }
     const depth = Number(st.depth);
     if (!Number.isFinite(depth) || depth < 0) return;
     if (depth >= stack.length) {
       // Forward button / stale entry beyond the current stack: step back.
       reconcile();
+      return;
+    }
+    if (depth === stack.length - 1) {
+      // Back landed on the top app entry itself (the duplicate base entry pushed
+      // on the first gesture sits behind it) → Back at the base: ask to exit.
+      // A reconcile step (we stepped back ourselves) is not a Back press.
+      extraBase = 0;
+      if (!wasReconcile && !leavingIntentionally && typeof onExitRequest === 'function') onExitRequest();
+      syncExitWatcher();
       return;
     }
     let popped = false;
@@ -310,6 +335,10 @@ export function initNavManager({
       else reconcile();
       return;
     }
+    forwarding = true;
+    setTimeout(() => {
+      forwarding = false;
+    }, 700);
     try {
       history.forward();
     } catch (error) {
@@ -317,8 +346,10 @@ export function initNavManager({
     }
     forwardTimer = setTimeout(() => {
       forwardTimer = null;
+      forwarding = false;
       const cur = history.state;
       if (!isAppState(cur)) pushStateEntry();
+      else extraBase = 0;
     }, 280);
   }
 
@@ -383,8 +414,16 @@ export function initNavManager({
     const st = history.state;
     const onGuard = Boolean(st && st.nd === ND_NAV && st.role === 'guard');
     try {
-      if (onGuard) history.back();
-      else history.go(-2);
+      if (onGuard) {
+        // At the guard entry: one step back reaches the page before the app.
+        history.back();
+      } else {
+        // Same-document entries behind us: the original guard entry, an optional
+        // gesture-pushed duplicate base entry, and every earlier tab/player/modal
+        // entry on the stack. One more step leaves the app page.
+        const steps = 2 + extraBase + Math.max(0, stack.length - 1);
+        history.go(-steps);
+      }
     } catch (error) {
       /* ignore */
     }
@@ -397,6 +436,8 @@ export function initNavManager({
    */
   function ensureAppEntry() {
     leavingIntentionally = false;
+    forwarding = false;
+    extraBase = 0;
     const st = history.state;
     if (isAppState(st)) {
       if (Number(st.depth) < stack.length - 1) pushStateEntry();
@@ -413,10 +454,37 @@ export function initNavManager({
     if (dialog) untrackedDialogs.add(dialog);
   }
 
+  /**
+   * v1.6.0 — called on the first real user gesture. The base app entry pushed
+   * at load has no user activation, so Android browsers may skip it (and the
+   * guard behind it) when Back is pressed right after opening. A fresh base
+   * entry pushed during the gesture is honoured, so Back always lands on the
+   * guard (or this duplicate) and opens the exit confirmation.
+   */
+  function onUserGesture() {
+    if (!refreshed) {
+      refreshed = true;
+      const st = history.state;
+      const dialogOpen = typeof document !== 'undefined' && Boolean(document.querySelector('dialog[open]'));
+      if (!dialogOpen && isAppState(st) && Number(st.depth) === stack.length - 1) {
+        try {
+          history.pushState(appState(stack.length - 1), '');
+          extraBase = 1;
+        } catch (error) {
+          /* ignore */
+        }
+      }
+    }
+    // Re-create the CloseWatcher (it needs a user gesture once it was consumed).
+    syncExitWatcher();
+  }
+
   function arm() {
     stack.length = 0;
     stack.push({ type: 'tab', id: initialTab });
     reconciling = false;
+    refreshed = false;
+    extraBase = 0;
     try {
       // The current (loaded) entry becomes the guard sentinel, then we push
       // the first real app entry on top of it.
@@ -426,6 +494,15 @@ export function initNavManager({
       /* ignore */
     }
     window.addEventListener('popstate', handlePopState);
+    const gestureOpts = { capture: true, passive: true };
+    // Activation-granting events (touch end / pointer up / click / key).
+    for (const evt of ['pointerup', 'touchend', 'click', 'keydown']) {
+      window.addEventListener(evt, onUserGesture, gestureOpts);
+    }
+    // Early wake-up: re-check the CloseWatcher as soon as the finger lands.
+    for (const evt of ['pointerdown', 'touchstart']) {
+      window.addEventListener(evt, syncExitWatcher, gestureOpts);
+    }
     patchDialogShowModal();
     syncExitWatcher();
   }

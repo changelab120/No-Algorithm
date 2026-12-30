@@ -415,7 +415,7 @@ export function buildCertificate({
   const boxes = [
     { label: tr('연속 기록'), value: tr('{0}일', [Math.max(0, Number(stats.streak) || 0)]) },
     { label: tr('누적 지켜냄'), value: tr(formatSavedTime(stats.savedSec || 0)) },
-    { label: tr('집중 포인트'), value: `${Math.round(Number(stats.points) || 0)}P` },
+    { label: tr('보상 점수'), value: `${Math.round(Number(stats.points) || 0)}점` },
   ];
   boxes.forEach((b, i) => {
     const bx = pad + i * (boxW + gap);
@@ -494,7 +494,7 @@ export function buildCertificate({
       const innerX = pad + L.boxPad;
       ctx.fillStyle = t.ink;
       ctx.font = certFont(800, L.notesHeaderText);
-      ctx.fillText(tr('타임스탬프 메모'), innerX, boxY + L.notesHeaderH * 0.62);
+      ctx.fillText(tr('시간 표시 메모'), innerX, boxY + L.notesHeaderH * 0.62);
       ctx.fillStyle = t.sub;
       ctx.font = certFont(700, Math.round(L.notesHeaderText * 0.82));
       ctx.textAlign = 'right';

@@ -193,7 +193,16 @@ function lookup(lang, core) {
   const dict = MESSAGES[lang];
   if (dict && Object.prototype.hasOwnProperty.call(dict, core)) return dict[core];
   const pat = matchPattern(lang, core);
-  return pat != null ? pat : null;
+  if (pat != null) return pat;
+  // v1.6.0 — a string that has no translation in this language yet falls back
+  // to English (instead of Korean), so new UI never appears untranslated.
+  if (lang !== 'en') {
+    const enDict = MESSAGES.en;
+    if (enDict && Object.prototype.hasOwnProperty.call(enDict, core)) return enDict[core];
+    const enPat = matchPattern('en', core);
+    if (enPat != null) return enPat;
+  }
+  return null;
 }
 
 /**

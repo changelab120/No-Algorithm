@@ -155,7 +155,7 @@ export function initHall({ getStats } = {}) {
     els.meWorldBadge.innerHTML = `<span>${world.flag}</span> <span>${esc(tr(world.label))}</span>`;
     els.meMinutes.textContent = `${entry.minutes}분`;
     els.meStreak.textContent = `${entry.streak}일`;
-    els.mePoints.textContent = `${entry.points}P`;
+    els.mePoints.textContent = `${entry.points}점`;
     if (els.nickname.value !== profile.nickname) els.nickname.value = profile.nickname;
     if (els.world.value !== entry.world) els.world.value = entry.world;
 
@@ -235,7 +235,7 @@ export function initHall({ getStats } = {}) {
             <small><span>${w.flag}</span> <span>${esc(tr(w.label))}</span></small>
           </span>
           <span class="hall-score">
-            <strong>${row.points}P</strong>
+            <strong>${row.points}점</strong>
             <small><span>${row.minutes}분</span> · <span>${row.streak}일</span></small>
           </span>
           ${row.isMe ? '<span class="hall-you">YOU</span>' : ''}

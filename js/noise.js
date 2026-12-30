@@ -11,9 +11,16 @@
 //      the wrap point is sample-continuous and the loop is far too long to feel
 //      periodic.
 
+// v1.6.0 — 3 copyright-free background music/sound tracks (campfire, Lo-fi,
+// ambient pad) are synthesised procedurally with the WebAudio API: no audio
+// files, no external streams, 0 KB download. They are unlocked with reward
+// points (기본 소리 무료 · 모닥불 10점 · Lo-fi 20점 · 엠비언트 30점).
 export const NOISES = [
   { id: 'rain', name: '빗소리', emoji: '🌧️', need: 0, desc: '창밖에 잔잔히 내리는 비' },
-  { id: 'white', name: '화이트 노이즈', emoji: '🌫️', need: 30, desc: '집중을 덮는 균일한 소리' },
+  { id: 'white', name: '화이트 노이즈', emoji: '🌫️', need: 0, desc: '집중을 덮는 균일한 소리' },
+  { id: 'campfire', name: '모닥불', emoji: '🔥', need: 10, desc: '타닥타닥 장작 타는 소리' },
+  { id: 'lofi', name: 'Lo-fi 음악', emoji: '🎧', need: 20, desc: '부드러운 코드 진행과 잔잔한 박자' },
+  { id: 'ambient', name: '엠비언트 음악', emoji: '🌌', need: 30, desc: '느리게 변하는 따뜻한 패드 소리' },
   { id: 'brown', name: '브라운 노이즈', emoji: '🪵', need: 60, desc: '낮고 묵직한 파도 같은 소리' },
   { id: 'cafe', name: '카페 톤', emoji: '☕', need: 100, desc: '잔잔한 카페의 웅성거림' },
 ];
@@ -22,7 +29,15 @@ export function noiseById(id) {
   return NOISES.find((n) => n.id === id) || null;
 }
 
-const BASE_GAIN = { white: 0.5, brown: 0.95, rain: 0.85, cafe: 0.8 };
+const BASE_GAIN = {
+  white: 0.5,
+  brown: 0.95,
+  rain: 0.85,
+  cafe: 0.8,
+  campfire: 0.9,
+  lofi: 0.8,
+  ambient: 0.8,
+};
 const BUFFER_SECONDS = 24;
 const CROSSFADE_SECONDS = 2.5;
 
@@ -253,6 +268,226 @@ export class NoiseEngine {
       };
       voice.dropTimer = setTimeout(scheduleDrop, 650);
       out.gain.setTargetAtTime(V * BASE_GAIN.rain, ctx.currentTime, 0.5);
+    } else if (kind === 'campfire') {
+      // campfire: low warm rumble + airy hiss + sparse crackling pops
+      const bus = add(ctx.createGain());
+      bus.gain.value = 1;
+      bus.connect(out);
+      const rumble = this._makeSource(ctx, voice, 'brown', useWorklet);
+      const lp = add(ctx.createBiquadFilter());
+      lp.type = 'lowpass';
+      lp.frequency.value = 420;
+      const rumbleGain = add(ctx.createGain());
+      rumbleGain.gain.value = 0.5;
+      rumble.connect(lp);
+      lp.connect(rumbleGain);
+      rumbleGain.connect(bus);
+
+      const hiss = this._makeSource(ctx, voice, 'white', useWorklet);
+      const hissBp = add(ctx.createBiquadFilter());
+      hissBp.type = 'bandpass';
+      hissBp.frequency.value = 1600;
+      hissBp.Q.value = 0.6;
+      const hissGain = add(ctx.createGain());
+      hissGain.gain.value = 0.07;
+      hiss.connect(hissBp);
+      hissBp.connect(hissGain);
+      hissGain.connect(bus);
+
+      // crackles: short bursts of high-passed noise gated by random ticks
+      const crackle = this._makeSource(ctx, voice, 'white', useWorklet);
+      const hp = add(ctx.createBiquadFilter());
+      hp.type = 'bandpass';
+      hp.frequency.value = 3400;
+      hp.Q.value = 0.9;
+      const crackleGain = add(ctx.createGain());
+      crackleGain.gain.value = 0.0001;
+      crackle.connect(hp);
+      hp.connect(crackleGain);
+      crackleGain.connect(bus);
+
+      const scheduleCrackle = () => {
+        if (voice.disposed || this.voice !== voice) return;
+        const t = ctx.currentTime;
+        const peak = 0.05 + Math.random() * 0.24;
+        crackleGain.gain.setTargetAtTime(peak, t, 0.004);
+        crackleGain.gain.setTargetAtTime(0.0001, t + 0.012 + Math.random() * 0.03, 0.01);
+        const next = 70 + Math.random() * 420;
+        voice.dropTimer = setTimeout(scheduleCrackle, next);
+      };
+      voice.dropTimer = setTimeout(scheduleCrackle, 300);
+
+      // slow breathing of the flame
+      const lfo = addOsc(ctx.createOscillator());
+      lfo.frequency.value = 0.23;
+      const lfoGain = add(ctx.createGain());
+      lfoGain.gain.value = 0.1;
+      lfo.connect(lfoGain);
+      lfoGain.connect(bus.gain);
+      lfo.start();
+      out.gain.setTargetAtTime(V * BASE_GAIN.campfire, ctx.currentTime, 0.5);
+    } else if (kind === 'lofi') {
+      // Lo-fi: soft seventh chords, vinyl crackle and a gentle pulse
+      const bus = add(ctx.createGain());
+      bus.gain.value = 1;
+      bus.connect(out);
+
+      // vinyl crackle bed
+      const vinyl = this._makeSource(ctx, voice, 'white', useWorklet);
+      const vHp = add(ctx.createBiquadFilter());
+      vHp.type = 'highpass';
+      vHp.frequency.value = 2200;
+      const vGain = add(ctx.createGain());
+      vGain.gain.value = 0.045;
+      vinyl.connect(vHp);
+      vHp.connect(vGain);
+      vGain.connect(bus);
+
+      const chordGain = add(ctx.createGain());
+      chordGain.gain.value = 0.0001;
+      const lp = add(ctx.createBiquadFilter());
+      lp.type = 'lowpass';
+      lp.frequency.value = 1150;
+      lp.Q.value = 0.4;
+      chordGain.connect(lp);
+      lp.connect(bus);
+
+      const chords = [
+        [174.61, 220.0, 261.63, 329.63], // Fmaj7
+        [164.81, 196.0, 246.94, 293.66], // Em7
+        [146.83, 174.61, 220.0, 261.63], // Dm7
+        [130.81, 164.81, 196.0, 246.94], // Cmaj7
+      ];
+      const beat = 60 / 72; // 72 BPM
+      const chordLen = beat * 4;
+      let chordIndex = 0;
+      let nextChordAt = ctx.currentTime + 0.15;
+      let nextBeatAt = ctx.currentTime + 0.15;
+
+      const playChord = (startAt) => {
+        if (voice.disposed || this.voice !== voice) return;
+        const notes = chords[chordIndex % chords.length];
+        chordIndex += 1;
+        chordGain.gain.cancelScheduledValues(startAt);
+        chordGain.gain.setTargetAtTime(0.0001, startAt, 0.05);
+        chordGain.gain.setTargetAtTime(0.22, startAt + 0.08, 0.5);
+        chordGain.gain.setTargetAtTime(0.0001, startAt + chordLen - 0.5, 0.35);
+        for (const f of notes) {
+          for (const det of [-4, 4]) {
+            const osc = ctx.createOscillator();
+            osc.type = 'triangle';
+            osc.frequency.value = f;
+            osc.detune.value = det;
+            const g = ctx.createGain();
+            g.gain.value = 0.25;
+            osc.connect(g);
+            g.connect(chordGain);
+            osc.start(startAt);
+            osc.stop(startAt + chordLen + 0.6);
+            voice.stoppables.push(osc);
+            voice.nodes.push(osc, g);
+          }
+        }
+      };
+
+      const tickBeat = (at) => {
+        if (voice.disposed || this.voice !== voice) return;
+        // soft kick-like pulse
+        const osc = ctx.createOscillator();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(95, at);
+        osc.frequency.exponentialRampToValueAtTime(48, at + 0.16);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, at);
+        g.gain.exponentialRampToValueAtTime(0.32, at + 0.015);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + 0.22);
+        osc.connect(g);
+        g.connect(bus);
+        osc.start(at);
+        osc.stop(at + 0.3);
+        voice.stoppables.push(osc);
+        voice.nodes.push(osc, g);
+      };
+
+      const scheduleLofi = () => {
+        if (voice.disposed || this.voice !== voice) return;
+        const now = ctx.currentTime;
+        while (nextChordAt < now + 0.4) {
+          playChord(nextChordAt);
+          nextChordAt += chordLen;
+        }
+        while (nextBeatAt < now + 0.4) {
+          tickBeat(nextBeatAt);
+          nextBeatAt += beat;
+        }
+        voice.dropTimer = setTimeout(scheduleLofi, 150);
+      };
+      scheduleLofi();
+      out.gain.setTargetAtTime(V * BASE_GAIN.lofi, ctx.currentTime, 0.5);
+    } else if (kind === 'ambient') {
+      // ambient: slow, warm pad that glides between gentle voicings
+      const bus = add(ctx.createGain());
+      bus.gain.value = 1;
+      bus.connect(out);
+      const lp = add(ctx.createBiquadFilter());
+      lp.type = 'lowpass';
+      lp.frequency.value = 850;
+      lp.Q.value = 0.5;
+      const padGain = add(ctx.createGain());
+      padGain.gain.value = 0.0001;
+      lp.connect(padGain);
+      padGain.connect(bus);
+
+      const voices = [
+        [130.81, 110.0, 87.31, 98.0], // C3 / A2 / F2 / G2
+        [196.0, 164.81, 130.81, 146.83], // G3 / E3 / C3 / D3
+        [329.63, 261.63, 220.0, 246.94], // E4 / C4 / A3 / B3
+        [293.66, 246.94, 196.0, 220.0], // D4 / B3 / G3 / A3
+      ];
+      const oscs = voices.map((seq, index) => {
+        const osc = addOsc(ctx.createOscillator());
+        osc.type = index % 2 === 0 ? 'sine' : 'triangle';
+        osc.frequency.value = seq[0];
+        osc.detune.value = index % 2 === 0 ? -5 : 5;
+        const g = add(ctx.createGain());
+        g.gain.value = index === 0 ? 0.42 : 0.26;
+        osc.connect(g);
+        g.connect(lp);
+        osc.start();
+        return osc;
+      });
+
+      // filter slowly opens and closes for a breathing pad
+      const filtLfo = addOsc(ctx.createOscillator());
+      filtLfo.frequency.value = 0.045;
+      const filtLfoGain = add(ctx.createGain());
+      filtLfoGain.gain.value = 320;
+      filtLfo.connect(filtLfoGain);
+      filtLfoGain.connect(lp.frequency);
+      filtLfo.start();
+
+      const swell = addOsc(ctx.createOscillator());
+      swell.frequency.value = 0.03;
+      const swellGain = add(ctx.createGain());
+      swellGain.gain.value = 0.07;
+      swell.connect(swellGain);
+      swellGain.connect(padGain.gain);
+      swell.start();
+
+      padGain.gain.setTargetAtTime(0.5, ctx.currentTime, 2.2);
+
+      let chordIndex = 0;
+      const advance = () => {
+        if (voice.disposed || this.voice !== voice) return;
+        chordIndex = (chordIndex + 1) % 4;
+        const t = ctx.currentTime;
+        oscs.forEach((osc, i) => {
+          osc.frequency.setTargetAtTime(voices[i][chordIndex], t, 1.8);
+        });
+        voice.dropTimer = setTimeout(advance, 11000);
+      };
+      voice.dropTimer = setTimeout(advance, 9000);
+      out.gain.setTargetAtTime(V * BASE_GAIN.ambient, ctx.currentTime, 0.8);
     } else {
       // cafe: warm murmur + soft hiss
       const source = this._makeSource(ctx, voice, sourceType, useWorklet);
@@ -320,6 +555,11 @@ export class NoiseEngine {
 
   async play(kind) {
     if (!noiseById(kind)) return false;
+    if (this._previewTimer) {
+      clearTimeout(this._previewTimer);
+      this._previewTimer = null;
+    }
+    this.previewing = null;
     const ctx = this._ensureContext();
     const token = ++this._token;
     this._disposeVoice(this.voice, 0.04);
@@ -355,17 +595,42 @@ export class NoiseEngine {
     this.current = kind;
     try {
       document.documentElement.dataset.noiseEngine = this.mode;
+      document.documentElement.dataset.noiseKind = kind;
     } catch (error) {
       /* ignore */
     }
     return true;
   }
 
+  /** v1.6.0 — 10-second preview for locked sounds (stops itself automatically). */
+  async preview(kind, seconds = 10) {
+    if (!noiseById(kind)) return false;
+    const ok = await this.play(kind);
+    if (!ok) return false;
+    if (this._previewTimer) clearTimeout(this._previewTimer);
+    this.previewing = kind;
+    this._previewTimer = setTimeout(() => {
+      this._previewTimer = null;
+      if (this.current === kind) this.stop();
+    }, Math.max(1, Number(seconds) || 10) * 1000);
+    return true;
+  }
+
   stop() {
     this._token += 1;
+    if (this._previewTimer) {
+      clearTimeout(this._previewTimer);
+      this._previewTimer = null;
+    }
+    this.previewing = null;
     this._disposeVoice(this.voice, 0.05);
     this.voice = null;
     this.current = null;
+    try {
+      delete document.documentElement.dataset.noiseKind;
+    } catch (error) {
+      /* ignore */
+    }
   }
 
   toggle(kind) {
