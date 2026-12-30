@@ -10,6 +10,16 @@
 //   app    → an app state at a given depth: a main tab, the player view, an
 //            open <dialog> (showModal is wrapped) or a custom overlay layer.
 //
+// v1.5.7 — Android close-request guard (CloseWatcher):
+// Chrome for Android skips history entries that a page pushed before any user
+// gesture (the history manipulation intervention), so the guard entry above is
+// skipped on the very first Back press after a fresh open (popstate never
+// fires and the tab/PWA closes). A free CloseWatcher receives that Back press
+// as a close request instead, so the exit confirmation shows even with no
+// interaction yet. It is armed only while the app sits at the base entry with
+// no dialog open; pushing a tab/player/modal/layer disarms it so Back keeps
+// walking the in-app history as before.
+//
 // • Opening any <dialog> pushes one history entry → Back closes the top dialog.
 // • Closing a dialog programmatically (X, Escape, backdrop click, code) removes
 //   its entry by stepping the history back once, so no stale dead entries pile up.
@@ -20,6 +30,8 @@
 
 const ND_NAV = 'nd-nav';
 const MAX_STACK = 80;
+const CLOSE_WATCHER = typeof window !== 'undefined' && typeof window.CloseWatcher === 'function';
+const ANDROID_UA = typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '');
 
 export function initNavManager({
   initialTab = 'watch',
@@ -33,6 +45,8 @@ export function initNavManager({
   let reconciling = false;
   let forwardTimer = null;
   let patched = false;
+  let exitWatcher = null;
+  let leavingIntentionally = false;
 
   const guardState = () => ({ nd: ND_NAV, role: 'guard' });
   const appState = (depth) => ({ nd: ND_NAV, role: 'app', depth });
@@ -130,7 +144,7 @@ export function initNavManager({
       return;
     }
     if (st.role === 'guard') {
-      if (typeof onExitRequest === 'function') onExitRequest();
+      if (!leavingIntentionally && typeof onExitRequest === 'function') onExitRequest();
       return;
     }
     if (st.role !== 'app') return;
@@ -153,6 +167,7 @@ export function initNavManager({
     }
     if (popped) syncTopTab();
     reconcile();
+    syncExitWatcher();
   }
 
   function handleDialogClose(dialog) {
@@ -166,6 +181,7 @@ export function initNavManager({
     if (index < 0) return;
     stack.splice(index, 1);
     reconcile();
+    syncExitWatcher();
   }
 
   function patchDialogShowModal() {
@@ -177,13 +193,17 @@ export function initNavManager({
       const wasOpen = this.open;
       const result = nativeShowModal.apply(this, args);
       if (!wasOpen) pushModal(this);
+      syncExitWatcher();
       return result;
     };
     document.addEventListener(
       'close',
       (event) => {
         const target = event.target;
-        if (target && target.tagName === 'DIALOG') handleDialogClose(target);
+        if (target && target.tagName === 'DIALOG') {
+          handleDialogClose(target);
+          syncExitWatcher();
+        }
       },
       true
     );
@@ -191,13 +211,17 @@ export function initNavManager({
   }
 
   function pushModal(dialog) {
-    if (!dialog || untrackedDialogs.has(dialog)) return;
+    if (!dialog || untrackedDialogs.has(dialog)) {
+      syncExitWatcher();
+      return;
+    }
     if (stack.some((entry) => entry.type === 'modal' && entry.dialog === dialog)) return;
     // A modal never sits below the base tab entry.
     if (!stack.length) stack.push({ type: 'tab', id: initialTab });
     stack.push({ type: 'modal', dialog });
     trimStack();
     pushStateEntry();
+    syncExitWatcher();
   }
 
   function pushTab(tabId) {
@@ -205,11 +229,13 @@ export function initNavManager({
     if (top && top.type === 'tab' && top.id === tabId) return false;
     if (!stack.length) {
       stack.push({ type: 'tab', id: tabId });
+      syncExitWatcher();
       return false;
     }
     stack.push({ type: 'tab', id: tabId });
     trimStack();
     pushStateEntry();
+    syncExitWatcher();
     return true;
   }
 
@@ -230,6 +256,7 @@ export function initNavManager({
     stack.push({ type: 'player' });
     trimStack();
     pushStateEntry();
+    syncExitWatcher();
     return true;
   }
 
@@ -238,6 +265,7 @@ export function initNavManager({
       if (stack[i].type === 'player') {
         stack.splice(i, 1);
         reconcile();
+        syncExitWatcher();
         return true;
       }
     }
@@ -251,6 +279,7 @@ export function initNavManager({
     stack.push({ type: 'layer', id, undo });
     trimStack();
     pushStateEntry();
+    syncExitWatcher();
     return true;
   }
 
@@ -259,6 +288,7 @@ export function initNavManager({
       if (stack[i].type === 'layer' && stack[i].id === id) {
         stack.splice(i, 1);
         reconcile();
+        syncExitWatcher();
         return true;
       }
     }
@@ -293,19 +323,90 @@ export function initNavManager({
   }
 
   /**
+   * v1.5.7 — Android close-request guard.
+   * A CloseWatcher created while the app sits at its base entry receives the
+   * Android Back press as a close request before the browser touches history,
+   * so the exit confirmation shows even on the first Back press of a fresh open
+   * (when Chrome skips history entries pushed without a user gesture).
+   */
+  function armExitWatcher() {
+    if (exitWatcher || !CLOSE_WATCHER || !ANDROID_UA) return;
+    try {
+      const watcher = new window.CloseWatcher();
+      watcher.addEventListener('close', () => {
+        if (exitWatcher === watcher) exitWatcher = null;
+        if (!leavingIntentionally && typeof onExitRequest === 'function') {
+          try {
+            onExitRequest();
+          } catch (error) {
+            /* ignore */
+          }
+        }
+      });
+      exitWatcher = watcher;
+    } catch (error) {
+      exitWatcher = null;
+    }
+  }
+
+  function disarmExitWatcher() {
+    if (!exitWatcher) return;
+    const watcher = exitWatcher;
+    exitWatcher = null;
+    try {
+      watcher.destroy();
+    } catch (error) {
+      /* ignore */
+    }
+  }
+
+  function syncExitWatcher() {
+    if (!CLOSE_WATCHER || !ANDROID_UA) return;
+    const st = history.state;
+    const atBase = stack.length === 1 && isAppState(st) && Number(st.depth) === 0;
+    const dialogOpen =
+      typeof document !== 'undefined' && Boolean(document.querySelector('dialog[open]'));
+    if (atBase && !dialogOpen && !leavingIntentionally) armExitWatcher();
+    else disarmExitWatcher();
+  }
+
+  /**
+   * "종료" from the exit confirmation: leave the page when the browser allows it.
+   * From the base app entry (close-request path) the browser must step past our
+   * guard entry as well, so it goes back two entries; from the guard entry
+   * (history path) one step reaches the page before the app. Any guard popstate
+   * caused by this is ignored so the dialog does not reopen while leaving.
+   */
+  function leaveApp() {
+    leavingIntentionally = true;
+    disarmExitWatcher();
+    const st = history.state;
+    const onGuard = Boolean(st && st.nd === ND_NAV && st.role === 'guard');
+    try {
+      if (onGuard) history.back();
+      else history.go(-2);
+    } catch (error) {
+      /* ignore */
+    }
+  }
+
+  /**
    * After the "종료" button tried to close the tab and the browser kept the
    * page open (Back at the first entry did nothing), make sure the app is
    * back on a live app entry so it remains usable and Back re-arms the dialog.
    */
   function ensureAppEntry() {
+    leavingIntentionally = false;
     const st = history.state;
     if (isAppState(st)) {
       if (Number(st.depth) < stack.length - 1) pushStateEntry();
       else reconcile();
+      syncExitWatcher();
       return;
     }
     // We are on the guard entry (or an unknown entry) — add the app entry again.
     pushStateEntry();
+    syncExitWatcher();
   }
 
   function markUntrackedDialog(dialog) {
@@ -326,6 +427,7 @@ export function initNavManager({
     }
     window.addEventListener('popstate', handlePopState);
     patchDialogShowModal();
+    syncExitWatcher();
   }
 
   arm();
@@ -338,6 +440,7 @@ export function initNavManager({
     pushLayer,
     removeLayer,
     leaveExit,
+    leaveApp,
     ensureAppEntry,
     markUntrackedDialog,
     getStack: () => stack.map((entry) => ({ ...entry, dialog: undefined })),

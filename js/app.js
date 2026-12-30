@@ -314,7 +314,7 @@ const THEME_LABEL = { dark: '다크', light: '라이트', sketch: '스케치' };
 const THEME_ICON = { dark: '#i-moon', light: '#i-sun', sketch: '#i-sun' };
 
 function applyTheme(theme, { persist = true } = {}) {
-  const t = THEME_ORDER.includes(theme) ? theme : 'sketch';
+  const t = THEME_ORDER.includes(theme) ? theme : 'light';
   document.documentElement.dataset.theme = t;
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_META[t]);
@@ -334,6 +334,7 @@ function applyTheme(theme, { persist = true } = {}) {
   if (els.themeSeg) updateSegActive(els.themeSeg, 'themeChoice', t);
   if (persist) {
     data.settings.theme = t;
+    data.settings.themeChosen = true;
     persistNow();
   }
 }
@@ -2035,14 +2036,14 @@ function showRewardCelebration({ kind = 'video', sessionSec = 0, pointsEarned = 
   }
   els.rcRewards.innerHTML = chips.join('');
   overlay.dataset.kind = kind;
-  overlay.dataset.theme = data.settings.theme || 'sketch';
+  overlay.dataset.theme = data.settings.theme || 'light';
   overlay.hidden = false;
   document.body.classList.add('celebration-open');
   celebrationOpen = true;
   if (nav) nav.pushLayer('celebration', () => closeRewardCelebration({ fromNav: true }));
 
   if (!celebration && els.rewardFx) celebration = new CelebrationFX(els.rewardFx);
-  const theme = data.settings.theme || 'sketch';
+  const theme = data.settings.theme || 'light';
   requestAnimationFrame(() => {
     if (celebrationOpen && celebration) celebration.start(theme);
   });
@@ -2297,7 +2298,7 @@ function buildCertState(video, format) {
   const canvas = buildCertificate({
     video,
     notes: sortedNotes(video),
-    theme: data.settings.theme || 'sketch',
+    theme: data.settings.theme || 'light',
     format: fmt.id,
     date: new Date(),
     stats: certificateStatsFor(video),
@@ -2326,7 +2327,7 @@ function updateCertDialog(video, format) {
   if (els.certPreviewImg) els.certPreviewImg.src = st.dataUrl;
   if (els.certFormatSeg) updateSegActive(els.certFormatSeg, 'certFormat', fmt.id);
   if (els.certPreviewNote) {
-    const themeLabel = THEME_LABEL[data.settings.theme] || '스케치';
+    const themeLabel = THEME_LABEL[data.settings.theme] || '라이트';
     const noteCount = sortedNotes(video).length;
     els.certPreviewNote.textContent = tr('{0} ({1}×{2}) · {3} 테마 · 타임스탬프 메모 {4}개 발췌', [
       tr(fmt.name),
@@ -4329,10 +4330,16 @@ function attemptLeaveApp() {
       tr('모바일 브라우저는 보안상 탭을 닫을 수 없어요. 탭을 직접 닫거나 홈으로 스와이프해 주세요.'),
       { duration: 4200 }
     );
-    try {
-      history.back();
-    } catch (error) {
-      /* ignore */
+    if (nav) {
+      // Step over the guard entry (and ignore the guard popstate it causes) so
+      // the exit dialog is not reopened while the browser leaves the page.
+      nav.leaveApp();
+    } else {
+      try {
+        history.back();
+      } catch (error) {
+        /* ignore */
+      }
     }
     setTimeout(() => {
       if (window.closed) return;

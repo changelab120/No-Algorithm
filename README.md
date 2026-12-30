@@ -6,12 +6,21 @@
 
 | | |
 | --- | --- |
-| 🌐 **라이브 데모 / Live demo** | https://changelab120.github.io/No-Algorithm/ |
+| 🌐 **라이브 데모 / Live demo** | https://noalgorithm.pages.dev/ |
 | 📦 **저장소 / Repository** | https://github.com/changelab120/No-Algorithm |
 | 🐞 **피드백 · 버그 제보 / Feedback** | https://github.com/changelab120/No-Algorithm/issues/new |
 | 🗂️ **소스 / Source** | 이 폴더 (`index.html` · `css/` · `js/` · `sw.js` · `manifest.webmanifest`) |
 
 빌드 도구(`node`/`npm`)가 필요 없는 **순수 HTML5 + CSS3 + Vanilla JS(ES Modules)** 정적 웹앱이라, 파일을 그대로 정적 호스팅(GitHub Pages 서브패스 `/No-Algorithm/` 포함)에 올리면 바로 동작합니다. 모든 경로는 `./` 상대 경로입니다.
+
+---
+
+## v1.5.7 — 첫 방문 기본 테마 라이트 · Android 뒤로가기 종료 확인(CloseWatcher) · 도메인 noalgorithm.pages.dev
+
+- ☀️ **첫 방문 기본 테마 = 라이트** — `index.html`의 `<html data-theme="light">`, 첫 페인트 전 테마 스크립트, `js/storage.js`의 `defaultSettings().theme`·`sanitizeSettings()` 기본값을 `sketch` → `light`로 바꿨습니다. v1.3~v1.5.6의 스케치 기본값 시절에 저장된 상태 중 설정에서 테마를 직접 고른 적이 없는(`themeChosen !== true`) 스케치 상태는 `loadState()`에서 한 번만 라이트로 옮기고(`lightDefault`), 설정·상단 토글에서 직접 고른 테마는 `themeChosen = true`로 기록해 다시 바뀌지 않습니다. 축하 화면·인증서·폭죽의 폴백 기본값도 라이트로 맞췄습니다.
+- ⬅️ **Android 뒤로가기 첫 입력에서도 종료 확인 모달** — Chrome for Android는 사용자가 페이지를 만지기 전에 `pushState`로 넣은 히스토리 항목을 뒤로가기에서 건너뛰기 때문에(history manipulation intervention), 새로 연 직후 처음 누른 뒤로가기가 종료 확인 모달 없이 곧바로 탭/PWA를 닫았습니다. `js/nav.js`가 앱이 맨 아래(추가 탭·플레이어·대화상자 없음)일 때만 `CloseWatcher`를 무장해 Android 뒤로가기를 닫기 요청(close request)으로 먼저 받아 `앱을 종료하시겠습니까?` 모달과 무작위 동기 문구를 띄웁니다. 다른 탭·플레이어·모달이 열리면 해제해 뒤로가기가 안쪽 화면부터 닫도록 두었고, CloseWatcher가 없는 브라우저는 기존 히스토리 가드가 그대로 동작합니다. `종료`는 가드 항목까지 건너뛰어(뒤로 2칸) 실제 이전 페이지로 나가고 나가는 동안 모달이 다시 뜨지 않습니다.
+- 🌐 **도메인 교체** — `canonical`·`og:url`·`og:image`·`twitter:image`·JSON-LD(`url`·`image`·`screenshot`·`publisher.url`)·`sitemap.xml`·`robots.txt`의 주소를 실제 배포 주소 `https://noalgorithm.pages.dev/`로 바꿨습니다. GitHub 저장소·이슈 링크는 그대로입니다.
+- 📦 **버전** — `APP_VERSION = 1.5.7`, Service Worker `v1.5.7`, JSON-LD `softwareVersion 1.5.7`·`dateModified 2026-12-31`.
 
 ---
 

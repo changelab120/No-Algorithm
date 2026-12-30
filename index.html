@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="ko" data-theme="sketch">
+<html lang="ko" data-theme="light">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>No Algorithm — Distraction-Free YouTube Focus Player &amp; Study Timer</title>
   <meta name="description" content="No Algorithm is a free, distraction-free YouTube focus player: watch only the video you choose, with no recommendations, Shorts, comments or notifications. Includes a Pomodoro & stopwatch focus timer, timestamp study notes, a study log and white noise — works offline in 9 languages.">
   <meta name="keywords" content="No Algorithm, distraction-free YouTube, YouTube focus player, study timer, Pomodoro, stopwatch, watch YouTube without recommendations, no Shorts, focus app, study notes, PWA">
-  <link rel="canonical" href="https://changelab120.github.io/No-Algorithm/">
+  <link rel="canonical" href="https://noalgorithm.pages.dev/">
   <link rel="sitemap" type="application/xml" href="./sitemap.xml">
   <!-- Search-engine verification: add Google Search Console / Naver Search Advisor meta tags here when issued. Do not invent fake verification tags. -->
   <meta name="robots" content="index, follow">
@@ -14,8 +14,8 @@
   <meta property="og:site_name" content="No Algorithm">
   <meta property="og:title" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
   <meta property="og:description" content="Watch only the videos you choose — no recommendations, no Shorts, no comments. Pomodoro timer, timestamp study notes and white noise in one free offline PWA.">
-  <meta property="og:url" content="https://changelab120.github.io/No-Algorithm/">
-  <meta property="og:image" content="https://changelab120.github.io/No-Algorithm/og-image.png">
+  <meta property="og:url" content="https://noalgorithm.pages.dev/">
+  <meta property="og:image" content="https://noalgorithm.pages.dev/og-image.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
@@ -31,31 +31,31 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="No Algorithm — Distraction-Free YouTube Focus Player & Study Timer">
   <meta name="twitter:description" content="Watch only the videos you choose — no recommendations, no Shorts, no comments. Pomodoro timer, timestamp study notes and white noise in one free offline PWA.">
-  <meta name="twitter:image" content="https://changelab120.github.io/No-Algorithm/og-image.png">
+  <meta name="twitter:image" content="https://noalgorithm.pages.dev/og-image.png">
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "WebApplication",
     "name": "No Algorithm",
     "alternateName": "No Algorithm — Distraction-Free YouTube Focus Player",
-    "url": "https://changelab120.github.io/No-Algorithm/",
+    "url": "https://noalgorithm.pages.dev/",
     "description": "A free, distraction-free YouTube focus player and study timer. Watch only the video you choose, without recommendations, Shorts, comments or notifications. Includes Pomodoro and stopwatch timers, timestamp study notes, a study log, a certificate image export and white noise.",
     "applicationCategory": "ProductivityApplication",
     "operatingSystem": "Web, Android (PWA), iOS (PWA)",
     "browserRequirements": "Requires JavaScript and a modern browser (Chrome, Safari, Edge, Firefox).",
     "inLanguage": ["ko", "en", "zh-CN", "hi", "es", "fr", "pt", "ja", "id"],
     "isAccessibleForFree": true,
-    "softwareVersion": "1.5.6",
-    "dateModified": "2026-12-28",
+    "softwareVersion": "1.5.7",
+    "dateModified": "2026-12-31",
     "offers": {
       "@type": "Offer",
       "price": "0",
       "priceCurrency": "USD"
     },
-    "image": "https://changelab120.github.io/No-Algorithm/og-image.png",
+    "image": "https://noalgorithm.pages.dev/og-image.png",
     "screenshot": [
-      "https://changelab120.github.io/No-Algorithm/og-image.png",
-      "https://changelab120.github.io/No-Algorithm/preview-v5-1-ko-home.png"
+      "https://noalgorithm.pages.dev/og-image.png",
+      "https://noalgorithm.pages.dev/preview-v5-1-ko-home.png"
     ],
     "featureList": [
       "Distraction-free YouTube focus player (no recommendations, Shorts, comments or notifications)",
@@ -76,7 +76,7 @@
     "publisher": {
       "@type": "Organization",
       "name": "No Algorithm",
-      "url": "https://changelab120.github.io/No-Algorithm/"
+      "url": "https://noalgorithm.pages.dev/"
     },
     "sameAs": ["https://github.com/changelab120/No-Algorithm"]
   }
@@ -101,14 +101,26 @@
 
   <script>
     // Apply the saved theme before first paint to avoid a flash of the wrong theme.
+    // v1.5.7: the first-visit default is 'light' (was 'sketch'). Saved states from
+    // the sketch-default era that never had an explicit pick are shown as 'light'
+    // here, mirroring the one-time migration in js/storage.js loadState().
     (function () {
+      var fallback = 'light';
       try {
         var raw = localStorage.getItem('no-distraction:v1');
         var parsed = raw ? JSON.parse(raw) : null;
-        var theme = parsed && parsed.settings && parsed.settings.theme;
-        document.documentElement.dataset.theme = theme === 'light' || theme === 'dark' ? theme : 'sketch';
+        var settings = parsed && parsed.settings;
+        if (!settings) {
+          document.documentElement.dataset.theme = fallback;
+          return;
+        }
+        var theme = settings.theme;
+        if (!settings.monoTheme) theme = fallback;
+        else if (!settings.lightDefault && !settings.themeChosen && theme === 'sketch') theme = fallback;
+        document.documentElement.dataset.theme =
+          theme === 'light' || theme === 'dark' || theme === 'sketch' ? theme : fallback;
       } catch (error) {
-        document.documentElement.dataset.theme = 'sketch';
+        document.documentElement.dataset.theme = fallback;
       }
     })();
   </script>
@@ -1102,7 +1114,7 @@
             <div class="set-row">
               <div class="set-row-label">
                 <strong>버전</strong>
-                <small>No Algorithm <span id="app-version">1.5.6</span> · 오프라인 지원 PWA</small>
+                <small>No Algorithm <span id="app-version">1.5.7</span> · 오프라인 지원 PWA</small>
               </div>
               <button type="button" class="pill-btn" id="update-app-btn" hidden>업데이트 적용</button>
             </div>

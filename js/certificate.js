@@ -311,13 +311,13 @@ function fitFontSize(ctx, text, weight, size, maxWidth) {
 export function buildCertificate({
   video = null,
   notes = [],
-  theme = 'sketch',
+  theme = 'light',
   format = 'story',
   date = new Date(),
   stats = {},
 } = {}) {
   const fmt = CERT_FORMATS[format] || CERT_FORMATS.story;
-  const t = CERT_THEMES[theme] || CERT_THEMES.sketch;
+  const t = CERT_THEMES[theme] || CERT_THEMES.light;
   const L = CERT_LAYOUTS[fmt.id] || CERT_LAYOUTS.story;
   const W = fmt.w;
   const H = fmt.h;

@@ -4,7 +4,7 @@ import { isValidVideoId } from './parser.js';
 import { clamp, uid } from './util.js';
 
 export const STORAGE_KEY = 'no-distraction:v1';
-export const APP_VERSION = '1.5.6';
+export const APP_VERSION = '1.5.7';
 
 export const STATUSES = ['todo', 'learning', 'done'];
 export const STATUS_LABEL = {
@@ -22,8 +22,10 @@ export const CERT_FORMATS_STORED = ['story', 'feed', 'square'];
 
 export function defaultSettings() {
   return {
-    theme: 'sketch',
+    theme: 'light',
     monoTheme: true, // v1.3: one-time switch of pre-v1.3 (dark-default) saves to the white monochrome default
+    themeChosen: false, // v1.5.7: true once the user picks a theme in settings / header toggle
+    lightDefault: true, // v1.5.7: one-time marker — earlier saves defaulted to 'sketch'
     defaultRate: 1,
     lockPlayer: true,
     rememberPosition: true,
@@ -127,8 +129,10 @@ export function sanitizeSettings(raw) {
   if (!raw || typeof raw !== 'object') return defaults;
   const search = raw.search && typeof raw.search === 'object' ? raw.search : {};
   return {
-    theme: THEMES.includes(raw.theme) ? raw.theme : 'sketch',
+    theme: THEMES.includes(raw.theme) ? raw.theme : 'light',
     monoTheme: raw.monoTheme === true,
+    themeChosen: raw.themeChosen === true,
+    lightDefault: raw.lightDefault === true,
     defaultRate: PLAYBACK_RATES.includes(Number(raw.defaultRate))
       ? Number(raw.defaultRate)
       : defaults.defaultRate,
@@ -397,12 +401,25 @@ export function loadState() {
     const state = normalizeState(parsed);
     // v1.3 (monochrome white default): saves created before this release had
     // theme 'dark' only because it was the old default. Move them once to the
-    // new default (sketch), then remember the user's own later theme choice.
+    // default of this release ('light', was 'sketch' until v1.5.6), then
+    // remember the user's own later theme choice.
+    let dirty = false;
     if (!state.settings.monoTheme) {
-      state.settings.theme = 'sketch';
+      state.settings.theme = 'light';
       state.settings.monoTheme = true;
-      saveState(state);
+      dirty = true;
     }
+    // v1.5.7: the first-visit default is now 'light' (was 'sketch'). Saves from
+    // the sketch-default era that never had an explicit pick move to 'light'
+    // once; a theme the user chose (themeChosen) is kept as it is.
+    if (!state.settings.lightDefault) {
+      if (!state.settings.themeChosen && state.settings.theme === 'sketch') {
+        state.settings.theme = 'light';
+      }
+      state.settings.lightDefault = true;
+      dirty = true;
+    }
+    if (dirty) saveState(state);
     return state;
   } catch (error) {
     return createDefaultState();

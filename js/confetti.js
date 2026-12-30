@@ -41,8 +41,8 @@ export class CelebrationFX {
     this.rings = [];
     this.running = false;
     this.raf = 0;
-    this.theme = 'sketch';
-    this.palette = FX_PALETTES.sketch;
+    this.theme = 'light';
+    this.palette = FX_PALETTES.light;
     this.w = 0;
     this.h = 0;
     this.dpr = 1;
@@ -68,10 +68,10 @@ export class CelebrationFX {
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
   }
 
-  start(theme = 'sketch') {
+  start(theme = 'light') {
     if (!this.canvas || !this.ctx) return false;
     this.stop();
-    const key = FX_PALETTES[theme] ? theme : 'sketch';
+    const key = FX_PALETTES[theme] ? theme : 'light';
     this.theme = key;
     this.palette = FX_PALETTES[key];
     this.resize();
